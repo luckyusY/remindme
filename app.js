@@ -280,12 +280,14 @@
     let name = location.hash.replace('#', '') || 'home';
     if (!SCREENS.includes(name)) name = 'home';
     SCREENS.forEach((s) => { $(`screen-${s}`).hidden = s !== name; });
+    $('tabInd').style.setProperty('--idx', String(SCREENS.indexOf(name)));
+    enter($(`screen-${name}`));
     document.querySelectorAll('.tab').forEach((t) => {
       const on = t.dataset.tab === name;
       t.classList.toggle('active', on);
       if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
     });
-    if (name === 'home') renderHome();
+    if (name === 'home') { renderHome(); drawIn(); }
     if (name === 'report') renderReport();
     if (name === 'history') renderHistory();
     if (name === 'settings') renderSettings();
@@ -293,6 +295,41 @@
     onScroll();
     if (name === 'home') renderInstallCard();
   }
+  // Staggered spring entrance of each block on the screen.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function enter(screen) {
+    if (calm) return;
+    let i = 0;
+    screen.querySelectorAll(':scope > *, :scope .stack > *, :scope .stats > *').forEach((el) => el.style.setProperty('--i', String(i++)));
+    screen.classList.remove('enter');
+    void screen.offsetWidth; // restart the animation
+    screen.classList.add('enter');
+  }
+
+  // Ring draws itself and the numbers count up.
+  function drawIn() {
+    if (calm) return;
+    const fg = $('ringFg');
+    const target = fg.style.strokeDashoffset;
+    fg.style.transition = 'none';
+    fg.style.strokeDashoffset = String(RING);
+    void fg.getBoundingClientRect();
+    fg.style.transition = '';
+    requestAnimationFrame(() => { fg.style.strokeDashoffset = target; });
+    ['statStreak', 'statTotal', 'statOnTime'].forEach((id) => {
+      const el = $(id);
+      const m = el.textContent.match(/^(\d+)(%?)$/);
+      if (!m || m[1] === '0') return;
+      const end = Number(m[1]);
+      const t0 = performance.now();
+      (function tick(t) {
+        const k = Math.min(1, (t - t0) / 900);
+        el.textContent = `${Math.round(end * (1 - Math.pow(1 - k, 3)))}${m[2]}`;
+        if (k < 1) requestAnimationFrame(tick);
+      })(t0);
+    });
+  }
+
   const go = (name) => { if (location.hash === `#${name}`) route(); else location.hash = name; };
 
   // ---------- calendar ----------
@@ -399,6 +436,7 @@
       try { await swReg.periodicSync.register('report-check', { minInterval: 60 * 60 * 1000 }); } catch { /* needs installed app */ }
     }
     renderReminders(); syncToWorker(); scheduleInPage();
+    $('notifyBtn').classList.add('wiggle'); setTimeout(() => $('notifyBtn').classList.remove('wiggle'), 1000);
     toast('Notifications on');
   }
 
@@ -632,6 +670,16 @@
   window.addEventListener('hashchange', route);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (location.hash === '' || location.hash === '#home') renderHome(); scheduleInPage(); } });
   setInterval(() => { if (!$('screen-home').hidden) renderHome(); }, 30000);
+
+  // ---------- jelly wobble after a tap ----------
+  if (!calm) {
+    document.addEventListener('pointerup', (e) => {
+      const el = e.target.closest('.btn, .icon-btn, .chip-btn, .day, .badge, .stat, .avatar, .close-x');
+      if (!el) return;
+      el.classList.remove('jelly'); void el.offsetWidth; el.classList.add('jelly');
+      el.addEventListener('animationend', () => el.classList.remove('jelly'), { once: true });
+    });
+  }
 
   // ---------- 3D tilt on the main cards ----------
   function addTilt(el, max) {
