@@ -58,6 +58,7 @@
       <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
       <symbol id="i-message" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
       <symbol id="i-briefcase" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></symbol>
+      <symbol id="i-alarm" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3M6.38 18.7 4 21M17.64 18.67 20 21"/></symbol>
       <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
     </defs>
   </svg>
@@ -112,7 +113,7 @@
         </a>
         <button class="row" id="icsBtn" type="button">
           <span class="tile t-red"><svg class="ico"><use href="#i-calendar"/></svg></span>
-          <span class="row-main"><strong>Apple / Outlook calendar</strong><small>Calendar file with a built-in alarm</small></span>
+          <span class="row-main"><strong>Apple / Outlook calendar</strong><small>Calendar file with an alarm sound</small></span>
           <span class="badge" id="icsBadge">Get</span>
         </button>
         <button class="row" id="notifyBtn" type="button">
@@ -120,6 +121,12 @@
           <span class="row-main"><strong>App notifications</strong><small id="notifyState">Pop-up from this app on report day</small></span>
           <span class="switch" id="notifySwitch" role="switch" aria-checked="false"><span></span></span>
         </button>
+        <div class="row" id="alarmRow" role="button" tabindex="0">
+          <span class="tile t-red"><svg class="ico"><use href="#i-alarm"/></svg></span>
+          <span class="row-main"><strong>Alarm sound</strong><small id="alarmState">Rings while the app is open</small></span>
+          <button class="badge test" id="alarmTest" type="button">Test</button>
+          <span class="switch" id="alarmSwitch" role="switch" aria-checked="true"><span></span></span>
+        </div>
       </div>
 
       <div class="install-card" id="installCard" hidden>
@@ -162,7 +169,7 @@
         <div class="action-bar">
           <button class="icon-btn wa" type="button" id="waBtn" aria-label="Send on WhatsApp"><svg class="ico"><use href="#i-message"/></svg></button>
           <button class="icon-btn" type="button" id="sendBtn" aria-label="More ways to send"><svg class="ico"><use href="#i-share"/></svg></button>
-          <button class="btn primary grow" type="submit"><svg class="ico"><use href="#i-send"/></svg><span id="submitText">Submit report</span></button>
+          <button class="btn primary grow" type="submit"><svg class="ico"><use href="#i-send"/></svg><span id="submitText">Submit</span></button>
         </div>
       </form>
     </section>
@@ -314,6 +321,19 @@
 
     <form method="dialog"><button class="btn ghost block" value="later">Not now</button></form>
   </dialog>
+
+  <!-- Alarm -->
+  <div class="alarm" id="alarm" hidden role="alertdialog" aria-labelledby="alarmTitle">
+    <div class="alarm-inner">
+      <div class="alarm-bell"><svg class="ico"><use href="#i-bell"/></svg></div>
+      <p class="alarm-time" id="alarmClock">16:00</p>
+      <h2 id="alarmTitle">Time for your weekly report</h2>
+      <p id="alarmText">It takes about two minutes.</p>
+      <button class="btn primary block" id="alarmWrite" type="button"><svg class="ico"><use href="#i-pen"/></svg>Write report now</button>
+      <button class="btn ghost block" id="alarmSnooze" type="button"><svg class="ico"><use href="#i-clock"/></svg>Snooze 10 minutes</button>
+      <button class="link-btn" id="alarmStop" type="button">Stop alarm</button>
+    </div>
+  </div>
 
   <!-- Send report sheet -->
   <dialog id="sendDialog" class="sheet">

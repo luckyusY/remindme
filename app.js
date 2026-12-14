@@ -8,7 +8,8 @@
   const load = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
   const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
-  let settings = Object.assign({}, S.DEFAULTS, { waNumber: '', waApp: 'whatsapp' }, load('settings', {}));
+  let settings = Object.assign({}, S.DEFAULTS, { waNumber: '', waApp: 'whatsapp', alarm: true }, load('settings', {}));
+  let alarmState = load('alarmState', { key: null, snoozeUntil: 0 });
   let reports = load('reports', []);          // [{ key, submittedAt, done, next, blockers }]
   let notifications = load('notifications', false);
   let lastNotified = load('lastNotified', null);
@@ -147,6 +148,8 @@
 
   function renderReminders() {
     $('gcalBtn').href = googleCalendarUrl();
+    $('alarmSwitch').setAttribute('aria-checked', String(settings.alarm !== false));
+    $('alarmState').textContent = settings.alarm !== false ? `Rings ${Number(settings.lead) ? 'at reminder time' : 'at report time'} while the app is open` : 'Off';
     const g = added.gcal === signature();
     $('gcalBadge').textContent = g ? 'Added' : 'Add';
     $('gcalBadge').classList.toggle('ok', g);
@@ -176,7 +179,7 @@
     $('weekLabel').textContent = `Due ${fmtShort(due)} · ${fmtTime(due)}`;
     $('reportPill').className = existing ? 'pill green' : 'pill';
     $('reportPill').textContent = existing ? 'Submitted' : 'Draft';
-    $('submitText').textContent = existing ? 'Update report' : 'Submit report';
+    $('submitText').textContent = existing ? 'Update' : 'Submit';
     const d = existing || load('draft', null);
     if (d && d.key === key) { $('done').value = d.done; $('next').value = d.next; $('blockers').value = d.blockers; }
     else { $('done').value = ''; $('next').value = ''; $('blockers').value = ''; }
@@ -376,7 +379,9 @@
       `SUMMARY:${icsEscape(eventTitle())}`,
       `DESCRIPTION:${icsEscape(eventDetails())}`,
       `URL:${appUrl()}`,
+      'BEGIN:VALARM', 'ACTION:AUDIO', `TRIGGER:-PT${Number(settings.lead)}M`, 'END:VALARM',
       'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Weekly report due', `TRIGGER:-PT${Number(settings.lead)}M`, 'END:VALARM',
+      'BEGIN:VALARM', 'ACTION:AUDIO', 'TRIGGER:PT0M', 'END:VALARM',
       'END:VEVENT', 'END:VCALENDAR', '',
     ].join('\r\n');
   }
@@ -405,7 +410,7 @@
   }
 
   function notifyNow(title, body) {
-    const opts = { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'weekly-report', data: { url: './#report' } };
+    const opts = { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'weekly-report', renotify: true, requireInteraction: true, silent: false, vibrate: [400, 150, 400, 150, 800], data: { url: './#report' } };
     if (swReg) return swReg.showNotification(title, opts);
     try { new Notification(title, opts); } catch { /* mobile needs the service worker */ }
   }
@@ -413,18 +418,111 @@
   // While the app is open (or in the background), fire exactly at reminder time.
   function scheduleInPage() {
     clearTimeout(timer);
-    if (!notifications || !('Notification' in window) || Notification.permission !== 'granted') return;
-    const hit = S.shouldNotify(settings, submittedKeys(), lastNotified);
-    if (hit) {
-      lastNotified = hit.key; save('lastNotified', lastNotified);
-      notifyNow('Time for your weekly report 📝', hit.state === 'late' ? 'Your report is late. Send it now.' : `Due today at ${settings.time}.`);
-      syncToWorker();
-      return;
-    }
+    const notifOn = notifications && 'Notification' in window && Notification.permission === 'granted';
+    const alarmOn = settings.alarm !== false;
+    if (!notifOn && !alarmOn) return;
+    const now = Date.now();
     const s = S.status(settings, submittedKeys());
-    const wait = S.reminderTime(settings, s.state === 'done' ? s.next : s.due) - Date.now();
-    if (wait > 0 && wait < 2 ** 31 - 1) timer = setTimeout(scheduleInPage, wait + 1000);
+    const wakes = [];
+    if (s.state !== 'done') {
+      const at = S.reminderTime(settings, s.due).getTime();
+      if (now >= at) {
+        if (notifOn && lastNotified !== s.key) {
+          lastNotified = s.key; save('lastNotified', lastNotified);
+          notifyNow('Time for your weekly report 📝', s.state === 'late' && now - s.due > 15 * 60000 ? 'Your report is late. Send it now.' : `Due at ${fmtTime(s.due)}. It takes about two minutes.`);
+          syncToWorker();
+        }
+        const snoozed = alarmState.key === s.key && alarmState.snoozeUntil > now;
+        const handled = alarmState.key === s.key && !alarmState.snoozeUntil;
+        if (alarmOn && !snoozed && !handled) ringAlarm(s);
+        if (snoozed) wakes.push(alarmState.snoozeUntil);
+      } else wakes.push(at);
+    } else wakes.push(S.reminderTime(settings, s.next).getTime());
+    const wait = Math.min(...wakes) - now;
+    if (wait > 0 && wait < 2 ** 31 - 1) timer = setTimeout(scheduleInPage, wait + 500);
   }
+
+  // ---------- alarm sound (made in the browser, no files) ----------
+  const Sound = (() => {
+    let ctx = null; let loop = null; let master = null; let stopAt = null;
+    function unlock() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!ctx) ctx = new AC();
+      if (ctx.state === 'suspended') ctx.resume();
+    }
+    function tone(t, f, dur, vol) {
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      g.connect(master);
+      [['sine', f, 1], ['triangle', f * 2, 0.18]].forEach(([type, freq, v]) => {
+        const o = ctx.createOscillator(); const og = ctx.createGain();
+        o.type = type; o.frequency.value = freq; og.gain.value = v;
+        o.connect(og).connect(g); o.start(t); o.stop(t + dur + 0.05);
+      });
+    }
+    function start(maxMs) {
+      unlock();
+      if (!ctx) return;
+      stop();
+      master = ctx.createGain(); master.gain.value = 0.25; master.connect(ctx.destination);
+      let n = 0;
+      const ring = () => {
+        const t = ctx.currentTime + 0.05;
+        [1046.5, 1318.5, 1568, 2093].forEach((f, k) => tone(t + k * 0.14, f, 0.55, 0.8));
+        master.gain.setTargetAtTime(Math.min(1, 0.25 + n * 0.1), ctx.currentTime, 0.4); // gets louder
+        if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate([400, 150, 400]);
+        n++;
+      };
+      ring();
+      loop = setInterval(ring, 1700);
+      if (maxMs) stopAt = setTimeout(stop, maxMs);
+    }
+    function stop() {
+      clearInterval(loop); loop = null; clearTimeout(stopAt);
+      if (master) { const m = master; m.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.05); setTimeout(() => m.disconnect(), 300); master = null; }
+      if (navigator.vibrate) navigator.vibrate(0);
+    }
+    return { unlock, start, stop };
+  })();
+  // Browsers only allow sound after the person has touched the page once.
+  ['pointerdown', 'keydown'].forEach((t) => document.addEventListener(t, () => Sound.unlock(), { once: true, capture: true }));
+
+  function ringAlarm(st, test) {
+    const s = Object.assign({}, st, { state: st.state === 'late' && Date.now() - st.due < 15 * 60000 ? 'due' : st.state });
+    $('alarmClock').textContent = fmtTime(s.due);
+    $('alarmTitle').textContent = test ? 'This is how the alarm sounds' : s.state === 'late' ? 'Your report is late' : 'Time for your weekly report';
+    $('alarmText').textContent = test ? 'Tap Stop alarm to turn it off.' : s.state === 'late' ? 'Send it now — it takes about two minutes.' : (s.due < Date.now() ? `Due now (${fmtTime(s.due)}). It takes about two minutes.` : `Due today at ${fmtTime(s.due)}. It takes about two minutes.`);
+    $('alarm').dataset.key = test ? '' : s.key;
+    $('alarm').hidden = false;
+    $('alarm').classList.add('ringing');
+    Sound.start(test ? 6000 : 60000);
+    if (!test) { alarmState = { key: s.key, snoozeUntil: 0 }; save('alarmState', alarmState); }
+  }
+  function closeAlarm() { Sound.stop(); $('alarm').classList.remove('ringing'); $('alarm').hidden = true; }
+  $('alarmStop').addEventListener('click', () => { closeAlarm(); });
+  $('alarmWrite').addEventListener('click', () => { closeAlarm(); go('report'); });
+  $('alarmSnooze').addEventListener('click', () => {
+    const key = $('alarm').dataset.key;
+    closeAlarm();
+    if (!key) return;
+    alarmState = { key, snoozeUntil: Date.now() + 10 * 60 * 1000 }; save('alarmState', alarmState);
+    scheduleInPage();
+    toast('Snoozed — the alarm rings again in 10 minutes');
+  });
+  $('alarmSwitch').addEventListener('click', (e) => {
+    e.stopPropagation();
+    settings.alarm = settings.alarm === false; save('settings', settings);
+    renderReminders(); scheduleInPage();
+    toast(settings.alarm ? 'Alarm sound on' : 'Alarm sound off');
+  });
+  $('alarmRow').addEventListener('click', () => $('alarmSwitch').click());
+  $('alarmTest').addEventListener('click', (e) => {
+    e.stopPropagation();
+    ringAlarm(S.status(settings, submittedKeys()), true);
+  });
 
   async function toggleNotifications() {
     haptic();

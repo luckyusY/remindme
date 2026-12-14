@@ -1,7 +1,7 @@
 // Service worker: offline support + report-day notifications.
 importScripts('schedule.js');
 
-const CACHE = 'remindme-v7';
+const CACHE = 'remindme-v8';
 const STATE_CACHE = 'remindme-state';
 const ASSETS = [
   './', 'index.html', 'style.css', 'app.js', 'schedule.js', 'manifest.webmanifest',
@@ -58,6 +58,9 @@ async function checkAndNotify() {
     badge: 'icons/icon-192.png',
     tag: 'weekly-report',
     renotify: true,
+    requireInteraction: true,
+    silent: false,
+    vibrate: [400, 150, 400, 150, 800],
     data: { url: './#report' },
   });
   state.lastNotified = s.key;
