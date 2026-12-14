@@ -25,16 +25,19 @@
   const fmtTime = (d) => d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
   const dayName = () => S.DAY_NAMES[Number(settings.day)];
   const keyToDue = (key) => { const [h, m] = settings.time.split(':').map(Number); const d = new Date(key + 'T00:00'); d.setHours(h, m); return d; };
-  const haptic = () => { if (navigator.vibrate) navigator.vibrate(8); };
+  const haptic = () => { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(8); };
 
-  function toast(msg, warn) {
+  function toast(msg, warn, action) {
     const t = $('toast');
+    const act = $('toastAct');
+    act.hidden = !action;
+    if (action) { act.textContent = action.label; act.onclick = () => { t.classList.remove('show'); action.run(); }; }
     $('toastText').textContent = msg;
     t.querySelector('use').setAttribute('href', warn ? '#i-alert' : '#i-check-circle');
     t.querySelector('.ico').style.color = warn ? 'var(--orange)' : '';
     t.classList.add('show');
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => t.classList.remove('show'), 2600);
+    toast._t = setTimeout(() => t.classList.remove('show'), action ? 6000 : 2600);
   }
 
   function left(ms) {
@@ -105,6 +108,7 @@
       $('writeBtnText').textContent = 'Write this week\'s report';
     }
 
+    renderWeekbar(s, now);
     $('statStreak').textContent = String(streak());
     $('statTotal').textContent = String(reports.length);
     $('statOnTime').textContent = reports.length ? `${Math.round(100 * reports.filter(onTime).length / reports.length)}%` : '–';
@@ -115,6 +119,30 @@
 
     $('reportDot').hidden = !(s.state === 'late' || (s.state === 'due' && now >= S.reminderTime(settings, s.due)));
     renderReminders();
+  }
+
+  function renderWeekbar(s, now) {
+    const bar = $('weekbar');
+    bar.innerHTML = '';
+    const start = new Date(now); start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); // Monday
+    const dueKey = S.dateKey(s.state === 'done' ? s.due : s.due);
+    for (let i = 0; i < 7; i++) {
+      const d = S.addDays(start, i);
+      const k = S.dateKey(d);
+      const el = document.createElement('div');
+      el.className = 'wd';
+      if (k === S.dateKey(now)) el.classList.add('today');
+      else if (d < now) el.classList.add('past');
+      if (d.getDay() === Number(settings.day)) {
+        el.classList.add('due');
+        if (k === dueKey && s.state === 'done') el.classList.add('sent');
+        if (k === dueKey && s.state === 'late') el.classList.add('late');
+        el.title = 'Report day';
+      }
+      el.innerHTML = `<span>${d.toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 3)}</span><b>${d.getDate()}</b>`;
+      bar.append(el);
+    }
   }
 
   function renderReminders() {
@@ -234,8 +262,7 @@
       b.addEventListener('click', () => { settings.day = d; haptic(); settingsChanged(); renderSettings(); });
       days.append(b);
     });
-    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    $('installState').textContent = standalone ? 'Installed ✓' : 'Add RemindMe to your home screen';
+    $('installState').textContent = isStandalone() ? 'Installed ✓' : 'Add RemindMe to your home screen';
   }
 
   function settingsChanged() {
@@ -263,6 +290,8 @@
     if (name === 'history') renderHistory();
     if (name === 'settings') renderSettings();
     window.scrollTo(0, 0);
+    onScroll();
+    if (name === 'home') renderInstallCard();
   }
   const go = (name) => { if (location.hash === `#${name}`) route(); else location.hash = name; };
 
@@ -400,7 +429,11 @@
     $('reportNote').textContent = `Saved ✓ ${fmtTime(new Date())}`;
     renderReport(); syncToWorker(); scheduleInPage();
     toast(prev ? 'Report updated' : 'Report submitted');
-    if (!prev) setTimeout(() => go('home'), 900);
+    if (!prev) {
+      confetti();
+      setTimeout(() => go('home'), 900);
+      if (reports.length === 1) setTimeout(() => maybeAutoInstall(true), 2600);
+    }
   }
 
   function emailReport(r) {
@@ -413,21 +446,157 @@
     catch { toast('Could not copy on this device', true); }
   }
 
-  // ---------- install / share ----------
+  // ---------- install ----------
   let deferredPrompt = null;
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  if (!standalone) $('installHint').hidden = false;
-  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
-  window.addEventListener('appinstalled', () => { $('installHint').hidden = true; toast('RemindMe installed'); });
-  async function install() {
-    if (!deferredPrompt) return $('installDialog').showModal();
-    deferredPrompt.prompt();
-    await deferredPrompt.userChoice;
-    deferredPrompt = null;
+  const ua = navigator.userAgent;
+  const isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isIOSSafari = isIOS && /safari/i.test(ua) && !/crios|fxios|edgios|opios|gsa\//i.test(ua);
+  const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const SNOOZE = 3 * S.DAY;
+
+  function renderInstallCard() {
+    const hiddenUntil = load('installCardHiddenUntil', 0);
+    $('installCard').hidden = isStandalone() || Date.now() < hiddenUntil;
   }
-  document.querySelectorAll('.installLink').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); install(); }));
-  $('installRow').addEventListener('click', install);
-  $('installDialog').addEventListener('click', (e) => { if (e.target === $('installDialog')) $('installDialog').close(); });
+
+  function openInstall() {
+    const sheet = $('installDialog');
+    sheet.dataset.way = deferredPrompt ? 'prompt' : isIOS ? 'ios' : 'manual';
+    $('iosNotSafari').hidden = !isIOS || isIOSSafari;
+    if (!sheet.open) sheet.showModal();
+  }
+
+  // Show the install sheet by itself once in a while (never when installed or just dismissed).
+  let autoShown = false;
+  function maybeAutoInstall(force) {
+    if (autoShown || isStandalone() || !$('onboard').hidden) return;
+    if (!force && Date.now() - load('installDismissedAt', 0) < SNOOZE) return;
+    if (!deferredPrompt && !isIOS && !force) return; // nothing one-tap to offer: keep it to the card
+    autoShown = true;
+    openInstall();
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
+  window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    if ($('installDialog').open) $('installDialog').close();
+    renderInstallCard(); renderSettings();
+    toast('RemindMe installed — find it on your home screen');
+  });
+  $('installNow').addEventListener('click', async () => {
+    if (!deferredPrompt) return openInstall();
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    $('installDialog').close(outcome === 'accepted' ? 'installed' : 'later');
+  });
+  $('installDialog').addEventListener('close', () => {
+    if ($('installDialog').returnValue !== 'installed') save('installDismissedAt', Date.now());
+  });
+  $('installDialog').addEventListener('click', (e) => { if (e.target === $('installDialog')) $('installDialog').close('later'); });
+  document.querySelectorAll('.installLink').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); haptic(); openInstall(); }));
+  $('installRow').addEventListener('click', () => { if (isStandalone()) toast('RemindMe is already installed'); else openInstall(); });
+  $('installCardClose').addEventListener('click', () => { save('installCardHiddenUntil', Date.now() + 7 * S.DAY); renderInstallCard(); });
+
+  // ---------- welcome (first run) ----------
+  let obStep = 0;
+  function renderObDays() {
+    const box = $('obDays');
+    box.innerHTML = '';
+    DAY_ORDER.forEach((d) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'day'; b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(Number(settings.day) === d));
+      b.textContent = S.DAY_NAMES[d].slice(0, 3);
+      b.addEventListener('click', () => { settings.day = d; haptic(); renderObDays(); });
+      box.append(b);
+    });
+  }
+  function showObStep(n) {
+    obStep = n;
+    document.querySelectorAll('.ob-step').forEach((el) => { el.hidden = Number(el.dataset.step) !== n; });
+    document.querySelectorAll('.ob-dots i').forEach((el, i) => el.classList.toggle('on', i === n));
+    $('obNextText').textContent = n === 0 ? 'Get started' : n === 1 ? 'Continue' : 'Finish';
+    $('obSkip').textContent = n === 0 ? 'Skip for now' : 'Back';
+    if (n === 1) setTimeout(() => $('obName').focus(), 300);
+    if (n === 2) renderObDays();
+  }
+  function finishOnboarding() {
+    save('onboarded', true);
+    $('onboard').hidden = true;
+    save('settings', settings);
+    route(); syncToWorker(); scheduleInPage();
+    setTimeout(() => maybeAutoInstall(true), 1800);
+  }
+  $('obNext').addEventListener('click', () => {
+    haptic();
+    if (obStep === 1) { settings.name = $('obName').value.trim(); settings.managerEmail = $('obEmail').value.trim(); }
+    if (obStep === 2) { settings.time = $('obTime').value || '16:00'; return finishOnboarding(); }
+    showObStep(obStep + 1);
+  });
+  $('obSkip').addEventListener('click', () => { if (obStep === 0) finishOnboarding(); else showObStep(obStep - 1); });
+  ['obName', 'obEmail'].forEach((id) => $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') $('obNext').click(); }));
+  if (!load('onboarded', false) && !reports.length) {
+    $('obName').value = settings.name; $('obEmail').value = settings.managerEmail; $('obTime').value = settings.time;
+    $('onboard').hidden = false;
+    showObStep(0);
+  }
+
+  // ---------- confetti ----------
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const c = $('confetti');
+    const ctx = c.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    c.width = innerWidth * dpr; c.height = innerHeight * dpr;
+    ctx.scale(dpr, dpr);
+    const colors = ['#5b4cf0', '#8b5cf6', '#12b76a', '#f79009', '#2e90fa', '#f04438', '#ffd166'];
+    const parts = Array.from({ length: 140 }, () => ({
+      x: innerWidth / 2 + (Math.random() - .5) * 80, y: innerHeight * .35,
+      vx: (Math.random() - .5) * 14, vy: -Math.random() * 14 - 4,
+      r: Math.random() * Math.PI, vr: (Math.random() - .5) * .3,
+      w: 6 + Math.random() * 6, h: 4 + Math.random() * 4, c: colors[(Math.random() * colors.length) | 0],
+    }));
+    const t0 = performance.now();
+    (function frame(t) {
+      ctx.clearRect(0, 0, innerWidth, innerHeight);
+      parts.forEach((p) => {
+        p.vy += .35; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r);
+        ctx.globalAlpha = Math.max(0, 1 - (t - t0) / 2600);
+        ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
+      });
+      if (t - t0 < 2600) requestAnimationFrame(frame); else ctx.clearRect(0, 0, innerWidth, innerHeight);
+    })(t0);
+  }
+
+  // ---------- collapsing title bar ----------
+  const TITLES = { home: 'This week', report: 'Report', history: 'History', settings: 'Settings' };
+  function onScroll() {
+    const name = (location.hash.replace('#', '') || 'home');
+    $('navTitle').textContent = TITLES[name] || 'RemindMe';
+    $('navbar').classList.toggle('show', window.scrollY > 56);
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+
+  // ---------- bullet points in report boxes ----------
+  document.querySelectorAll('#done, #next').forEach((ta) => {
+    ta.addEventListener('focus', () => { if (!ta.value) { ta.value = '• '; save('draft', currentDraft()); } });
+    ta.addEventListener('blur', () => { if (ta.value.trim() === '•') ta.value = ''; });
+    ta.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+      const pos = ta.selectionStart;
+      const line = ta.value.slice(ta.value.lastIndexOf('\n', pos - 1) + 1, pos);
+      if (!line.startsWith('• ')) return;
+      e.preventDefault();
+      if (line.trim() === '•') { // empty bullet: stop the list
+        ta.setRangeText('', pos - line.length, pos, 'end');
+        return;
+      }
+      ta.setRangeText('\n• ', pos, ta.selectionEnd, 'end');
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  });
 
   $('shareRow').addEventListener('click', async () => {
     const data = { title: 'RemindMe', text: 'Never forget the Friday report — get weekly reminders:', url: appUrl() };
@@ -465,8 +634,13 @@
   setInterval(() => { if (!$('screen-home').hidden) renderHome(); }, 30000);
 
   route();
+  setTimeout(() => maybeAutoInstall(false), 6000);
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController) toast('A new version is ready', false, { label: 'Refresh', run: () => location.reload() });
+    });
     navigator.serviceWorker.register('sw.js')
       .then(() => navigator.serviceWorker.ready)
       .then((reg) => { swReg = reg; syncToWorker(); scheduleInPage(); })
