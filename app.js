@@ -436,7 +436,6 @@
       try { await swReg.periodicSync.register('report-check', { minInterval: 60 * 60 * 1000 }); } catch { /* needs installed app */ }
     }
     renderReminders(); syncToWorker(); scheduleInPage();
-    $('notifyBtn').classList.add('wiggle'); setTimeout(() => $('notifyBtn').classList.remove('wiggle'), 1000);
     toast('Notifications on');
   }
 
@@ -588,7 +587,7 @@
     const dpr = window.devicePixelRatio || 1;
     c.width = innerWidth * dpr; c.height = innerHeight * dpr;
     ctx.scale(dpr, dpr);
-    const colors = ['#5b4cf0', '#8b5cf6', '#12b76a', '#f79009', '#2e90fa', '#f04438', '#ffd166'];
+    const colors = ['#2f6fed', '#1e9e63', '#e08a00', '#d93f34', '#5b6676'];
     const parts = Array.from({ length: 140 }, () => ({
       x: innerWidth / 2 + (Math.random() - .5) * 80, y: innerHeight * .35,
       vx: (Math.random() - .5) * 14, vy: -Math.random() * 14 - 4,
@@ -671,16 +670,6 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (location.hash === '' || location.hash === '#home') renderHome(); scheduleInPage(); } });
   setInterval(() => { if (!$('screen-home').hidden) renderHome(); }, 30000);
 
-  // ---------- jelly wobble after a tap ----------
-  if (!calm) {
-    document.addEventListener('pointerup', (e) => {
-      const el = e.target.closest('.btn, .icon-btn, .chip-btn, .day, .badge, .stat, .avatar, .close-x');
-      if (!el) return;
-      el.classList.remove('jelly'); void el.offsetWidth; el.classList.add('jelly');
-      el.addEventListener('animationend', () => el.classList.remove('jelly'), { once: true });
-    });
-  }
-
   // ---------- 3D tilt on the main cards ----------
   function addTilt(el, max) {
     el.classList.add('tilt');
@@ -699,8 +688,7 @@
     ['pointerleave', 'pointerup', 'pointercancel'].forEach((t) => el.addEventListener(t, reset));
   }
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    addTilt($('statusCard'), 10);
-    addTilt($('installCard'), 8);
+    addTilt($('statusCard'), 4);
   }
 
   route();
