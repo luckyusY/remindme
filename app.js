@@ -2,6 +2,7 @@
 (function () {
   const S = window.Schedule;
   const $ = (id) => document.getElementById(id);
+  const RING = 2 * Math.PI * 52;
 
   // ---------- storage ----------
   const load = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
@@ -11,111 +12,259 @@
   let reports = load('reports', []);          // [{ key, submittedAt, done, next, blockers }]
   let notifications = load('notifications', false);
   let lastNotified = load('lastNotified', null);
+  let added = load('added', {});               // { gcal: signature, ics: signature }
+  if (!localStorage.getItem('firstUse')) save('firstUse', new Date().toISOString());
+  const firstUse = new Date(load('firstUse'));
 
   const submittedKeys = () => reports.map((r) => r.key);
+  const signature = () => `${settings.day}|${settings.time}|${settings.lead}`;
 
-  // ---------- helpers ----------
+  // ---------- format helpers ----------
   const fmtDate = (d) => d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const fmtShort = (d) => d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
   const fmtTime = (d) => d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
   const dayName = () => S.DAY_NAMES[Number(settings.day)];
+  const keyToDue = (key) => { const [h, m] = settings.time.split(':').map(Number); const d = new Date(key + 'T00:00'); d.setHours(h, m); return d; };
+  const haptic = () => { if (navigator.vibrate) navigator.vibrate(8); };
 
-  function toast(msg) {
+  function toast(msg, warn) {
     const t = $('toast');
-    t.textContent = msg;
+    $('toastText').textContent = msg;
+    t.querySelector('use').setAttribute('href', warn ? '#i-alert' : '#i-check-circle');
+    t.querySelector('.ico').style.color = warn ? 'var(--orange)' : '';
     t.classList.add('show');
     clearTimeout(toast._t);
     toast._t = setTimeout(() => t.classList.remove('show'), 2600);
   }
 
-  function countdown(to) {
-    const ms = to - Date.now();
-    if (ms <= 0) return '';
+  function left(ms) {
     const d = Math.floor(ms / S.DAY);
     const h = Math.floor((ms % S.DAY) / 3600000);
     const m = Math.floor((ms % 3600000) / 60000);
-    if (d > 0) return `in ${d} day${d > 1 ? 's' : ''}, ${h} h`;
-    if (h > 0) return `in ${h} h ${m} min`;
-    return `in ${m} min`;
+    if (d > 0) return `${d}d ${h}h`;
+    if (h > 0) return `${h}h ${m}m`;
+    return `${Math.max(m, 1)}m`;
   }
 
-  // ---------- render ----------
-  function renderStatus() {
-    const s = S.status(settings, submittedKeys());
-    const card = $('statusCard');
-    card.classList.toggle('done', s.state === 'done');
-    card.classList.toggle('late', s.state === 'late');
-    $('greeting').textContent = settings.name ? `Hello ${settings.name} 👋` : 'Hello 👋';
-
-    if (s.state === 'done') {
-      $('statusTitle').textContent = '✅ This week\'s report is in. Nice work!';
-      $('dueText').textContent = `Next one: ${fmtDate(s.next)} at ${fmtTime(s.next)}`;
-      $('countdown').textContent = countdown(s.next);
-    } else if (s.state === 'late') {
-      $('statusTitle').textContent = '⚠ Your report is late';
-      $('dueText').textContent = `It was due ${fmtDate(s.due)} at ${fmtTime(s.due)}`;
-      $('countdown').textContent = 'Send it now — it only takes 5 minutes.';
-    } else {
-      $('statusTitle').textContent = 'Your next report is due';
-      $('dueText').textContent = `${fmtDate(s.due)} at ${fmtTime(s.due)}`;
-      $('countdown').textContent = countdown(s.due);
-    }
-    $('weekLabel').textContent = `Report for the week of ${fmtDate(s.due)}`;
-    $('streak').textContent = streakText();
+  function greeting() {
+    const h = new Date().getHours();
+    const part = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+    return settings.name ? `${part}, ${settings.name}` : part;
   }
 
-  function streakText() {
-    if (!reports.length) return '';
+  // ---------- stats ----------
+  function onTime(r) { return new Date(r.submittedAt) <= keyToDue(r.key); }
+
+  function streak() {
     const keys = new Set(submittedKeys());
     let d = S.currentWeekDue(settings);
     if (!keys.has(S.dateKey(d))) d = S.addDays(d, -7);
     let n = 0;
     while (keys.has(S.dateKey(d))) { n++; d = S.addDays(d, -7); }
-    return n > 1 ? `🔥 ${n} weeks in a row` : `📈 ${reports.length} report${reports.length > 1 ? 's' : ''} sent so far`;
+    return n;
   }
 
-  function renderHistory() {
-    const ul = $('history');
-    ul.innerHTML = '';
-    if (!reports.length) { ul.innerHTML = '<li class="muted">No reports yet.</li>'; return; }
-    [...reports].sort((a, b) => b.key.localeCompare(a.key)).forEach((r) => {
-      const li = document.createElement('li');
-      const det = document.createElement('details');
-      const sum = document.createElement('summary');
-      sum.textContent = `Week of ${fmtDate(new Date(r.key + 'T12:00'))}`;
-      const pre = document.createElement('pre');
-      pre.textContent = reportText(r);
-      det.append(sum, pre);
-      li.append(det);
-      ul.append(li);
-    });
+  // ---------- render: home ----------
+  function renderHome() {
+    const now = new Date();
+    const s = S.status(settings, submittedKeys(), now);
+    const card = $('statusCard');
+    card.classList.toggle('done', s.state === 'done');
+    card.classList.toggle('late', s.state === 'late');
+    $('greeting').textContent = greeting();
+
+    const pill = $('statusPill');
+    const target = s.state === 'done' ? s.next : s.due;
+    const frac = s.state === 'late' ? 1 : Math.min(1, Math.max(0, 1 - (target - now) / (7 * S.DAY)));
+    $('ringFg').style.strokeDashoffset = String(RING * (1 - (s.state === 'done' ? 1 : frac)));
+
+    if (s.state === 'done') {
+      pill.className = 'pill green'; pill.textContent = 'Submitted';
+      $('statusTitle').textContent = 'Report is in. Nice work!';
+      $('dueText').textContent = `Next: ${fmtShort(s.next)}\n${fmtTime(s.next)}`;
+      $('ringIco').querySelector('use').setAttribute('href', '#i-check');
+      $('ringBig').textContent = 'Done';
+      $('ringSmall').textContent = 'this week';
+      $('writeBtnText').textContent = 'View this week\'s report';
+    } else if (s.state === 'late') {
+      pill.className = 'pill red'; pill.textContent = 'Late';
+      $('statusTitle').textContent = 'Your report is late';
+      $('dueText').textContent = `Was due ${fmtShort(s.due)}\n${fmtTime(s.due)}`;
+      $('ringIco').querySelector('use').setAttribute('href', '#i-alert');
+      $('ringBig').textContent = left(now - s.due);
+      $('ringSmall').textContent = 'overdue';
+      $('writeBtnText').textContent = 'Write it now';
+    } else {
+      const soon = s.due - now < S.DAY;
+      pill.className = soon ? 'pill orange' : 'pill'; pill.textContent = soon ? 'Due today' : 'Upcoming';
+      $('statusTitle').textContent = 'Weekly report';
+      $('dueText').textContent = `Due ${fmtShort(s.due)}\n${fmtTime(s.due)}`;
+      $('ringIco').querySelector('use').setAttribute('href', '#i-clock');
+      $('ringBig').textContent = left(s.due - now);
+      $('ringSmall').textContent = 'left';
+      $('writeBtnText').textContent = 'Write this week\'s report';
+    }
+
+    $('statStreak').textContent = String(streak());
+    $('statTotal').textContent = String(reports.length);
+    $('statOnTime').textContent = reports.length ? `${Math.round(100 * reports.filter(onTime).length / reports.length)}%` : '–';
+
+    const initial = (settings.name || '').trim().charAt(0).toUpperCase();
+    $('avatarText').textContent = initial;
+    $('avatarBtn').classList.toggle('has-initial', !!initial);
+
+    $('reportDot').hidden = !(s.state === 'late' || (s.state === 'due' && now >= S.reminderTime(settings, s.due)));
+    renderReminders();
   }
 
-  function renderSettings() {
-    $('name').value = settings.name;
-    $('managerEmail').value = settings.managerEmail;
-    $('day').value = String(settings.day);
-    $('time').value = settings.time;
-    $('lead').value = String(settings.lead);
+  function renderReminders() {
     $('gcalBtn').href = googleCalendarUrl();
-    renderNotifyState();
-  }
+    const g = added.gcal === signature();
+    $('gcalBadge').textContent = g ? 'Added' : 'Add';
+    $('gcalBadge').classList.toggle('ok', g);
+    const i = added.ics === signature();
+    $('icsBadge').textContent = i ? 'Saved' : 'Get';
+    $('icsBadge').classList.toggle('ok', i);
 
-  function renderNotifyState() {
-    const btn = $('notifyBtn');
+    const sw = $('notifySwitch');
     const state = $('notifyState');
     if (!('Notification' in window) || !('serviceWorker' in navigator)) {
-      state.textContent = 'This browser does not support app notifications — use a calendar option above.';
-      btn.disabled = true;
+      state.textContent = 'Not supported here — use a calendar';
+      $('notifyBtn').disabled = true;
       return;
     }
     const on = notifications && Notification.permission === 'granted';
-    btn.classList.toggle('on', on);
-    if (on) state.textContent = `On ✓ — you'll get a pop-up on ${dayName()}s. Tap again to send a test.`;
-    else if (Notification.permission === 'denied') state.textContent = 'Blocked in your browser settings. Allow notifications for this site, then tap again.';
-    else state.textContent = 'Get a pop-up from this app on report day. Works best when installed.';
+    sw.setAttribute('aria-checked', String(on));
+    if (on) state.textContent = `On · ${dayName()}s, tap to test`;
+    else if (Notification.permission === 'denied') state.textContent = 'Blocked — allow in browser settings';
+    else state.textContent = 'Pop-up from this app on report day';
   }
 
-  function renderAll() { renderStatus(); renderHistory(); renderSettings(); loadDraft(); }
+  // ---------- render: report ----------
+  function renderReport() {
+    const due = S.currentWeekDue(settings);
+    const key = S.dateKey(due);
+    const existing = reports.find((r) => r.key === key);
+    $('weekLabel').textContent = `Due ${fmtShort(due)} · ${fmtTime(due)}`;
+    $('reportPill').className = existing ? 'pill green' : 'pill';
+    $('reportPill').textContent = existing ? 'Submitted' : 'Draft';
+    $('submitText').textContent = existing ? 'Update report' : 'Submit report';
+    const d = existing || load('draft', null);
+    if (d && d.key === key) { $('done').value = d.done; $('next').value = d.next; $('blockers').value = d.blockers; }
+    else { $('done').value = ''; $('next').value = ''; $('blockers').value = ''; }
+    autoGrow();
+  }
+
+  function autoGrow() {
+    document.querySelectorAll('.field-card textarea').forEach((t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; });
+  }
+
+  // ---------- render: history ----------
+  function renderHistory() {
+    const now = new Date();
+    const keys = new Set(submittedKeys());
+    const cur = S.currentWeekDue(settings, now);
+    const weeks = $('weeks');
+    weeks.innerHTML = '';
+    for (let i = 7; i >= 0; i--) {
+      const d = S.addDays(cur, -7 * i);
+      const k = S.dateKey(d);
+      const el = document.createElement('div');
+      el.className = 'wk';
+      let icon = '';
+      if (keys.has(k)) { el.classList.add('ok'); icon = '<svg class="ico"><use href="#i-check"/></svg>'; }
+      else if (d < now && d >= firstUse) el.classList.add('miss');
+      if (i === 0) el.classList.add('now');
+      el.innerHTML = `<i>${icon}</i><span>${d.getDate()}<br>${d.toLocaleDateString(undefined, { month: 'short' })}</span>`;
+      el.title = keys.has(k) ? 'Submitted' : 'Not submitted';
+      weeks.append(el);
+    }
+
+    $('historyKicker').textContent = reports.length ? `${reports.length} report${reports.length > 1 ? 's' : ''} · ${streak()} week streak` : 'Your reports';
+    const list = $('history');
+    list.innerHTML = '';
+    if (!reports.length) {
+      list.innerHTML = '<div class="empty"><svg class="ico"><use href="#i-inbox"/></svg><strong>No reports yet</strong>Your submitted reports will show up here.</div>';
+      return;
+    }
+    [...reports].sort((a, b) => b.key.localeCompare(a.key)).forEach((r) => {
+      const det = document.createElement('details');
+      det.className = 'hist-item';
+      const sent = new Date(r.submittedAt);
+      det.innerHTML = `
+        <summary>
+          <span class="tile ${onTime(r) ? 't-green' : 't-orange'}"><svg class="ico"><use href="#i-${onTime(r) ? 'check' : 'clock'}"/></svg></span>
+          <span class="row-main"><strong></strong><small></small></span>
+          <svg class="ico chev"><use href="#i-chevron"/></svg>
+        </summary>
+        <div class="hist-body">
+          <div><h4>Finished</h4><p data-f="done"></p></div>
+          <div><h4>Next week</h4><p data-f="next"></p></div>
+          <div><h4>Problems</h4><p data-f="blockers"></p></div>
+          <div class="hist-actions">
+            <button class="chip-btn" data-act="copy" type="button"><svg class="ico"><use href="#i-copy"/></svg>Copy</button>
+            <button class="chip-btn" data-act="mail" type="button"><svg class="ico"><use href="#i-mail"/></svg>Email</button>
+          </div>
+        </div>`;
+      det.querySelector('strong').textContent = `Week of ${fmtShort(new Date(r.key + 'T12:00'))}`;
+      det.querySelector('small').textContent = `Sent ${fmtShort(sent)}, ${fmtTime(sent)} · ${onTime(r) ? 'on time' : 'late'}`;
+      det.querySelector('[data-f="done"]').textContent = r.done || '—';
+      det.querySelector('[data-f="next"]').textContent = r.next || '—';
+      det.querySelector('[data-f="blockers"]').textContent = r.blockers || 'None';
+      det.querySelector('[data-act="copy"]').addEventListener('click', () => copyText(reportText(r)));
+      det.querySelector('[data-act="mail"]').addEventListener('click', () => emailReport(r));
+      list.append(det);
+    });
+  }
+
+  // ---------- render: settings ----------
+  const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+  function renderSettings() {
+    $('name').value = settings.name;
+    $('managerEmail').value = settings.managerEmail;
+    $('time').value = settings.time;
+    $('lead').value = String(settings.lead);
+    const days = $('days');
+    days.innerHTML = '';
+    DAY_ORDER.forEach((d) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'day'; b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(Number(settings.day) === d));
+      b.textContent = S.DAY_NAMES[d].slice(0, 3);
+      b.addEventListener('click', () => { settings.day = d; haptic(); settingsChanged(); renderSettings(); });
+      days.append(b);
+    });
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    $('installState').textContent = standalone ? 'Installed ✓' : 'Add RemindMe to your home screen';
+  }
+
+  function settingsChanged() {
+    save('settings', settings);
+    const hadCal = added.gcal || added.ics;
+    $('savedNote').textContent = hadCal && (added.gcal !== signature() || added.ics !== signature())
+      ? 'Saved. Your schedule changed — add the calendar reminder again on Home.'
+      : 'Saved ✓';
+    renderHome(); syncToWorker(); scheduleInPage();
+  }
+
+  // ---------- router ----------
+  const SCREENS = ['home', 'report', 'history', 'settings'];
+  function route() {
+    let name = location.hash.replace('#', '') || 'home';
+    if (!SCREENS.includes(name)) name = 'home';
+    SCREENS.forEach((s) => { $(`screen-${s}`).hidden = s !== name; });
+    document.querySelectorAll('.tab').forEach((t) => {
+      const on = t.dataset.tab === name;
+      t.classList.toggle('active', on);
+      if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+    });
+    if (name === 'home') renderHome();
+    if (name === 'report') renderReport();
+    if (name === 'history') renderHistory();
+    if (name === 'settings') renderSettings();
+    window.scrollTo(0, 0);
+  }
+  const go = (name) => { if (location.hash === `#${name}`) route(); else location.hash = name; };
 
   // ---------- calendar ----------
   const compact = (d) => `${d.getFullYear()}${S.pad(d.getMonth() + 1)}${S.pad(d.getDate())}T${S.pad(d.getHours())}${S.pad(d.getMinutes())}00`;
@@ -137,27 +286,27 @@
     return `https://calendar.google.com/calendar/render?${p.toString()}`;
   }
 
-  function icsEscape(s) { return s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1'); }
+  const icsEscape = (s) => s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
 
   function buildIcs() {
     const start = S.upcomingDue(settings);
     const end = new Date(start.getTime() + 30 * 60000);
     const now = new Date();
     const stamp = `${now.getUTCFullYear()}${S.pad(now.getUTCMonth() + 1)}${S.pad(now.getUTCDate())}T${S.pad(now.getUTCHours())}${S.pad(now.getUTCMinutes())}00Z`;
-    const lead = Number(settings.lead);
-    // Floating local times: the event stays at the same clock time every week, also across daylight saving.
+    const code = S.DAY_CODES[Number(settings.day)];
+    // Floating local times: same clock time every week, also across daylight saving.
     return [
       'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//RemindMe//Weekly Report//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
       'BEGIN:VEVENT',
-      `UID:remindme-weekly-report-${S.DAY_CODES[Number(settings.day)]}@remindme`,
+      `UID:remindme-weekly-report-${code}@remindme`,
       `DTSTAMP:${stamp}`,
       `DTSTART:${compact(start)}`,
       `DTEND:${compact(end)}`,
-      `RRULE:FREQ=WEEKLY;BYDAY=${S.DAY_CODES[Number(settings.day)]}`,
+      `RRULE:FREQ=WEEKLY;BYDAY=${code}`,
       `SUMMARY:${icsEscape(eventTitle())}`,
       `DESCRIPTION:${icsEscape(eventDetails())}`,
       `URL:${appUrl()}`,
-      'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEscape('Weekly report due')}`, `TRIGGER:-PT${lead}M`, 'END:VALARM',
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Weekly report due', `TRIGGER:-PT${Number(settings.lead)}M`, 'END:VALARM',
       'END:VEVENT', 'END:VCALENDAR', '',
     ].join('\r\n');
   }
@@ -171,7 +320,8 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    toast('Calendar file downloaded — open it to add the reminder');
+    added.ics = signature(); save('added', added); renderReminders();
+    toast('Calendar file saved — open it to add the reminder');
   }
 
   // ---------- notifications ----------
@@ -184,15 +334,16 @@
     else if (swReg && swReg.active) swReg.active.postMessage(msg);
   }
 
-  async function notifyNow(title, body) {
-    if (swReg) return swReg.showNotification(title, { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'weekly-report', data: { url: './#report' } });
-    new Notification(title, { body, icon: 'icons/icon-192.png' });
+  function notifyNow(title, body) {
+    const opts = { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'weekly-report', data: { url: './#report' } };
+    if (swReg) return swReg.showNotification(title, opts);
+    try { new Notification(title, opts); } catch { /* mobile needs the service worker */ }
   }
 
-  // While the app is open (or kept in the background), fire exactly at reminder time.
+  // While the app is open (or in the background), fire exactly at reminder time.
   function scheduleInPage() {
     clearTimeout(timer);
-    if (!notifications || Notification.permission !== 'granted') return;
+    if (!notifications || !('Notification' in window) || Notification.permission !== 'granted') return;
     const hit = S.shouldNotify(settings, submittedKeys(), lastNotified);
     if (hit) {
       lastNotified = hit.key; save('lastNotified', lastNotified);
@@ -201,26 +352,25 @@
       return;
     }
     const s = S.status(settings, submittedKeys());
-    const at = S.reminderTime(settings, s.state === 'done' ? s.next : s.due);
-    const wait = at - Date.now();
+    const wait = S.reminderTime(settings, s.state === 'done' ? s.next : s.due) - Date.now();
     if (wait > 0 && wait < 2 ** 31 - 1) timer = setTimeout(scheduleInPage, wait + 1000);
   }
 
-  async function enableNotifications() {
+  async function toggleNotifications() {
+    haptic();
     if (notifications && Notification.permission === 'granted') {
       notifyNow('RemindMe test 🔔', `Notifications work. You'll be reminded on ${dayName()}s.`);
+      toast('Test notification sent');
       return;
     }
     const perm = await Notification.requestPermission();
-    if (perm !== 'granted') { renderNotifyState(); toast('Notifications were not allowed'); return; }
+    if (perm !== 'granted') { renderReminders(); toast('Notifications were not allowed', true); return; }
     notifications = true; save('notifications', true);
     if (swReg && 'periodicSync' in swReg) {
       try { await swReg.periodicSync.register('report-check', { minInterval: 60 * 60 * 1000 }); } catch { /* needs installed app */ }
     }
-    renderNotifyState();
-    syncToWorker();
-    scheduleInPage();
-    toast('Notifications on ✓');
+    renderReminders(); syncToWorker(); scheduleInPage();
+    toast('Notifications on');
   }
 
   // ---------- report ----------
@@ -234,88 +384,93 @@
   }
 
   function currentDraft() {
-    return { key: S.status(settings, submittedKeys()).key, done: $('done').value.trim(), next: $('next').value.trim(), blockers: $('blockers').value.trim() };
-  }
-
-  function saveDraft() { save('draft', currentDraft()); }
-  function loadDraft() {
-    const key = S.currentWeekDue(settings) && S.dateKey(S.currentWeekDue(settings));
-    const existing = reports.find((r) => r.key === key);
-    const d = existing || load('draft', null);
-    if (d && d.key === key) { $('done').value = d.done; $('next').value = d.next; $('blockers').value = d.blockers; }
+    return { key: S.dateKey(S.currentWeekDue(settings)), done: $('done').value.trim(), next: $('next').value.trim(), blockers: $('blockers').value.trim() };
   }
 
   function submitReport(e) {
     e.preventDefault();
     const r = currentDraft();
-    if (!r.done && !r.next) { toast('Write at least what you did this week'); $('done').focus(); return; }
-    r.key = S.dateKey(S.currentWeekDue(settings));
-    r.submittedAt = new Date().toISOString();
+    if (!r.done && !r.next) { toast('Write what you did this week first', true); $('done').focus(); return; }
+    const prev = reports.find((x) => x.key === r.key);
+    r.submittedAt = prev ? prev.submittedAt : new Date().toISOString();
     reports = reports.filter((x) => x.key !== r.key).concat(r);
     save('reports', reports);
     localStorage.removeItem('draft');
-    $('reportNote').textContent = `Saved ✓ ${new Date().toLocaleTimeString()}`;
-    renderStatus(); renderHistory(); syncToWorker(); scheduleInPage();
-    toast('Report marked as submitted 🎉');
+    haptic();
+    $('reportNote').textContent = `Saved ✓ ${fmtTime(new Date())}`;
+    renderReport(); syncToWorker(); scheduleInPage();
+    toast(prev ? 'Report updated' : 'Report submitted');
+    if (!prev) setTimeout(() => go('home'), 900);
   }
 
-  function emailReport() {
-    const r = currentDraft();
+  function emailReport(r) {
     const subject = `Weekly report${settings.name ? ' – ' + settings.name : ''} – ${r.key}`;
     location.href = `mailto:${encodeURIComponent(settings.managerEmail || '')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(reportText(r))}`;
   }
 
-  async function copyReport() {
-    try { await navigator.clipboard.writeText(reportText(currentDraft())); toast('Report copied — paste it in WhatsApp, Slack or email'); }
-    catch { toast('Could not copy — select the text and copy it manually'); }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); toast('Copied — paste it in WhatsApp, Slack or email'); }
+    catch { toast('Could not copy on this device', true); }
   }
 
-  // ---------- install ----------
+  // ---------- install / share ----------
   let deferredPrompt = null;
-  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; $('installBtn').hidden = false; });
-  window.addEventListener('appinstalled', () => { $('installBtn').hidden = true; toast('RemindMe installed ✓'); });
-  $('installBtn').addEventListener('click', async () => {
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (!standalone) $('installHint').hidden = false;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
+  window.addEventListener('appinstalled', () => { $('installHint').hidden = true; toast('RemindMe installed'); });
+  async function install() {
     if (!deferredPrompt) return $('installDialog').showModal();
     deferredPrompt.prompt();
     await deferredPrompt.userChoice;
     deferredPrompt = null;
-    $('installBtn').hidden = true;
+  }
+  document.querySelectorAll('.installLink').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); install(); }));
+  $('installRow').addEventListener('click', install);
+  $('installDialog').addEventListener('click', (e) => { if (e.target === $('installDialog')) $('installDialog').close(); });
+
+  $('shareRow').addEventListener('click', async () => {
+    const data = { title: 'RemindMe', text: 'Never forget the Friday report — get weekly reminders:', url: appUrl() };
+    if (navigator.share) { try { await navigator.share(data); } catch { /* cancelled */ } }
+    else copyText(appUrl());
   });
-  $('installHelp').addEventListener('click', (e) => { e.preventDefault(); $('installDialog').showModal(); });
-  // iPhone has no install prompt: show the button that opens the instructions.
-  const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  if (!isStandalone && /iphone|ipad|ipod/i.test(navigator.userAgent)) $('installBtn').hidden = false;
+
+  $('resetRow').addEventListener('click', () => {
+    if (!confirm('Delete all your settings and reports from this device? This cannot be undone.')) return;
+    localStorage.clear();
+    location.hash = 'home';
+    location.reload();
+  });
 
   // ---------- wire up ----------
-  $('settingsForm').addEventListener('input', () => {
-    settings = {
-      name: $('name').value.trim(),
-      managerEmail: $('managerEmail').value.trim(),
-      day: Number($('day').value),
-      time: $('time').value || '16:00',
-      lead: Number($('lead').value),
-    };
-    save('settings', settings);
-    $('gcalBtn').href = googleCalendarUrl();
-    renderStatus(); renderNotifyState(); syncToWorker(); scheduleInPage();
-    $('savedNote').textContent = 'Saved ✓ If you already added a calendar reminder, add it again with the new time.';
-  });
+  ['name', 'managerEmail', 'time', 'lead'].forEach((id) => $(id).addEventListener('input', () => {
+    settings.name = $('name').value.trim();
+    settings.managerEmail = $('managerEmail').value.trim();
+    settings.time = $('time').value || '16:00';
+    settings.lead = Number($('lead').value);
+    settingsChanged();
+  }));
+  $('gcalBtn').addEventListener('click', () => { added.gcal = signature(); save('added', added); setTimeout(renderReminders, 300); });
   $('icsBtn').addEventListener('click', downloadIcs);
-  $('notifyBtn').addEventListener('click', enableNotifications);
+  $('notifyBtn').addEventListener('click', toggleNotifications);
+  $('writeBtn').addEventListener('click', () => { haptic(); go('report'); });
+  $('avatarBtn').addEventListener('click', () => go('settings'));
   $('reportForm').addEventListener('submit', submitReport);
-  $('reportForm').addEventListener('input', saveDraft);
-  $('emailBtn').addEventListener('click', emailReport);
-  $('copyBtn').addEventListener('click', copyReport);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { renderStatus(); scheduleInPage(); } });
-  setInterval(renderStatus, 30000);
+  $('reportForm').addEventListener('input', () => { save('draft', currentDraft()); autoGrow(); });
+  $('emailBtn').addEventListener('click', () => emailReport(currentDraft()));
+  $('copyBtn').addEventListener('click', () => copyText(reportText(currentDraft())));
+  document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', haptic));
+  window.addEventListener('hashchange', route);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (location.hash === '' || location.hash === '#home') renderHome(); scheduleInPage(); } });
+  setInterval(() => { if (!$('screen-home').hidden) renderHome(); }, 30000);
 
-  renderAll();
+  route();
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').then((reg) => {
-      swReg = reg;
-      return navigator.serviceWorker.ready;
-    }).then((reg) => { swReg = reg; syncToWorker(); scheduleInPage(); }).catch(() => scheduleInPage());
+    navigator.serviceWorker.register('sw.js')
+      .then(() => navigator.serviceWorker.ready)
+      .then((reg) => { swReg = reg; syncToWorker(); scheduleInPage(); })
+      .catch(() => scheduleInPage());
   } else {
     scheduleInPage();
   }

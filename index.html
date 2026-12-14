@@ -5,137 +5,251 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>RemindMe – Friday Report</title>
   <meta name="description" content="Never forget your Friday report. Weekly reminders through Google Calendar, your phone calendar and app notifications.">
-  <meta name="theme-color" content="#4f46e5">
+  <meta name="theme-color" content="#f5f6fb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d0e14" media="(prefers-color-scheme: dark)">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="RemindMe">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top">
-    <div class="brand">
-      <img src="icons/icon-192.png" alt="" width="36" height="36">
-      <span>RemindMe</span>
-    </div>
-    <button id="installBtn" class="btn small" hidden>⬇ Install app</button>
-  </header>
+  <!-- Icon set (line icons, Lucide style) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+      <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+      <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+      <symbol id="i-calendar-check" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+      <symbol id="i-mail" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+      <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+      <symbol id="i-alert-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+      <symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+      <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+      <symbol id="i-timer" viewBox="0 0 24 24"><path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/></symbol>
+      <symbol id="i-phone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></symbol>
+      <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+      <symbol id="i-clipboard" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></symbol>
+      <symbol id="i-trend" viewBox="0 0 24 24"><path d="M22 7 13.5 15.5 8.5 10.5 2 17"/><path d="M16 7h6v6"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+      <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></symbol>
+      <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+    </defs>
+  </svg>
 
-  <main>
-    <!-- Status -->
-    <section class="card hero" id="statusCard">
-      <p class="eyebrow" id="greeting">Hello 👋</p>
-      <h1 id="statusTitle">Your next report is due</h1>
-      <p class="due" id="dueText">—</p>
-      <p class="countdown" id="countdown"></p>
-      <div class="row">
-        <a class="btn" href="#report">✍ Write this week's report</a>
-      </div>
-      <p class="streak" id="streak"></p>
-    </section>
-
-    <!-- Reminders -->
-    <section class="card">
-      <h2>1. Set your reminder</h2>
-      <form id="settingsForm" class="grid">
-        <label>Your name
-          <input id="name" type="text" placeholder="e.g. Aline" autocomplete="name">
-        </label>
-        <label>Send report to (email, optional)
-          <input id="managerEmail" type="email" placeholder="manager@company.com" autocomplete="off">
-        </label>
-        <label>Report day
-          <select id="day">
-            <option value="1">Monday</option>
-            <option value="2">Tuesday</option>
-            <option value="3">Wednesday</option>
-            <option value="4">Thursday</option>
-            <option value="5" selected>Friday</option>
-            <option value="6">Saturday</option>
-            <option value="0">Sunday</option>
-          </select>
-        </label>
-        <label>Report time
-          <input id="time" type="time" value="16:00">
-        </label>
-        <label>Remind me before
-          <select id="lead">
-            <option value="0">At the time</option>
-            <option value="15">15 minutes before</option>
-            <option value="30">30 minutes before</option>
-            <option value="60" selected>1 hour before</option>
-            <option value="120">2 hours before</option>
-            <option value="1440">1 day before</option>
-          </select>
-        </label>
-      </form>
-      <p class="saved" id="savedNote" aria-live="polite"></p>
-    </section>
-
-    <section class="card">
-      <h2>2. Turn reminders on</h2>
-      <p class="muted">Pick one or more. The calendar options work even when this app is closed.</p>
-      <div class="options">
-        <a class="option" id="gcalBtn" target="_blank" rel="noopener">
-          <span class="ic">📅</span>
-          <span><strong>Add to Google Calendar</strong><small>Weekly event, repeats every week. Google sends the reminder to your phone and email.</small></span>
-        </a>
-        <button class="option" id="icsBtn" type="button">
-          <span class="ic">🍎</span>
-          <span><strong>Apple / Outlook / phone calendar</strong><small>Downloads a calendar file with a built-in alarm. Open it to add the weekly reminder.</small></span>
-        </button>
-        <button class="option" id="notifyBtn" type="button">
-          <span class="ic">🔔</span>
-          <span><strong>App notifications</strong><small id="notifyState">Get a pop-up from this app on report day. Works best when installed.</small></span>
-        </button>
-      </div>
-    </section>
-
-    <!-- Report -->
-    <section class="card" id="report">
-      <h2>3. Write your report</h2>
-      <p class="muted" id="weekLabel"></p>
-      <form id="reportForm" class="stack">
-        <label>✅ What I finished this week
-          <textarea id="done" rows="4" placeholder="- Finished the client proposal&#10;- Fixed 3 bugs on the website"></textarea>
-        </label>
-        <label>🎯 Plans for next week
-          <textarea id="next" rows="3" placeholder="- Start the new design&#10;- Meet the supplier"></textarea>
-        </label>
-        <label>🚧 Problems / help needed
-          <textarea id="blockers" rows="2" placeholder="Nothing blocking, or describe it here"></textarea>
-        </label>
-        <div class="row wrap">
-          <button class="btn" type="submit">✔ Mark as submitted</button>
-          <button class="btn ghost" type="button" id="emailBtn">✉ Send by email</button>
-          <button class="btn ghost" type="button" id="copyBtn">⧉ Copy</button>
+  <div class="app">
+    <!-- ============ HOME ============ -->
+    <section class="screen" id="screen-home" data-screen="home">
+      <header class="screen-head">
+        <div>
+          <p class="kicker" id="greeting">Good morning</p>
+          <h1>This week</h1>
         </div>
+        <button class="avatar" id="avatarBtn" aria-label="Profile and settings"><span id="avatarText"></span><svg class="ico"><use href="#i-user"/></svg></button>
+      </header>
+
+      <div class="status-card" id="statusCard">
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="ring-bg" cx="60" cy="60" r="52"/>
+            <circle class="ring-fg" id="ringFg" cx="60" cy="60" r="52"/>
+          </svg>
+          <div class="ring-center">
+            <svg class="ico ring-ico" id="ringIco"><use href="#i-clock"/></svg>
+            <strong id="ringBig">–</strong>
+            <span id="ringSmall">left</span>
+          </div>
+        </div>
+        <div class="status-text">
+          <span class="pill" id="statusPill">Due soon</span>
+          <h2 id="statusTitle">Weekly report</h2>
+          <p id="dueText">—</p>
+        </div>
+      </div>
+
+      <button class="btn primary block" id="writeBtn"><svg class="ico"><use href="#i-pen"/></svg><span id="writeBtnText">Write this week's report</span></button>
+
+      <div class="stats">
+        <div class="stat"><svg class="ico c-orange"><use href="#i-flame"/></svg><strong id="statStreak">0</strong><span>week streak</span></div>
+        <div class="stat"><svg class="ico c-green"><use href="#i-clipboard"/></svg><strong id="statTotal">0</strong><span>reports sent</span></div>
+        <div class="stat"><svg class="ico c-blue"><use href="#i-trend"/></svg><strong id="statOnTime">–</strong><span>on time</span></div>
+      </div>
+
+      <h3 class="section-title">Reminders</h3>
+      <div class="list">
+        <a class="row" id="gcalBtn" target="_blank" rel="noopener">
+          <span class="tile t-blue"><svg class="ico"><use href="#i-calendar-check"/></svg></span>
+          <span class="row-main"><strong>Google Calendar</strong><small>Repeats every week · works when app is closed</small></span>
+          <span class="badge" id="gcalBadge">Add</span>
+        </a>
+        <button class="row" id="icsBtn" type="button">
+          <span class="tile t-red"><svg class="ico"><use href="#i-calendar"/></svg></span>
+          <span class="row-main"><strong>Apple / Outlook calendar</strong><small>Calendar file with a built-in alarm</small></span>
+          <span class="badge" id="icsBadge">Get</span>
+        </button>
+        <button class="row" id="notifyBtn" type="button">
+          <span class="tile t-orange"><svg class="ico"><use href="#i-bell"/></svg></span>
+          <span class="row-main"><strong>App notifications</strong><small id="notifyState">Pop-up from this app on report day</small></span>
+          <span class="switch" id="notifySwitch" role="switch" aria-checked="false"><span></span></span>
+        </button>
+      </div>
+      <p class="foot-note" id="installHint" hidden>
+        <svg class="ico"><use href="#i-phone"/></svg>
+        <span>Install RemindMe on your home screen for the best experience. <a href="#" class="installLink">How?</a></span>
+      </p>
+    </section>
+
+    <!-- ============ REPORT ============ -->
+    <section class="screen" id="screen-report" data-screen="report" hidden>
+      <header class="screen-head">
+        <div>
+          <p class="kicker" id="weekLabel">Week of –</p>
+          <h1>Report</h1>
+        </div>
+        <span class="pill" id="reportPill">Draft</span>
+      </header>
+
+      <form id="reportForm" class="stack" autocomplete="off">
+        <label class="field-card">
+          <span class="field-head"><span class="tile sm t-green"><svg class="ico"><use href="#i-check-circle"/></svg></span>What I finished this week</span>
+          <textarea id="done" rows="4" placeholder="• Finished the client proposal&#10;• Fixed 3 bugs on the website"></textarea>
+        </label>
+        <label class="field-card">
+          <span class="field-head"><span class="tile sm t-blue"><svg class="ico"><use href="#i-target"/></svg></span>Plans for next week</span>
+          <textarea id="next" rows="3" placeholder="• Start the new design&#10;• Meet the supplier"></textarea>
+        </label>
+        <label class="field-card">
+          <span class="field-head"><span class="tile sm t-orange"><svg class="ico"><use href="#i-alert-circle"/></svg></span>Problems or help needed</span>
+          <textarea id="blockers" rows="2" placeholder="Nothing blocking — or describe it here"></textarea>
+        </label>
         <p class="saved" id="reportNote" aria-live="polite"></p>
+
+        <div class="action-bar">
+          <button class="icon-btn" type="button" id="copyBtn" aria-label="Copy report"><svg class="ico"><use href="#i-copy"/></svg></button>
+          <button class="icon-btn" type="button" id="emailBtn" aria-label="Send by email"><svg class="ico"><use href="#i-mail"/></svg></button>
+          <button class="btn primary grow" type="submit"><svg class="ico"><use href="#i-send"/></svg><span id="submitText">Submit report</span></button>
+        </div>
       </form>
     </section>
 
-    <section class="card">
-      <h2>Past reports</h2>
-      <ul id="history" class="history"><li class="muted">No reports yet.</li></ul>
+    <!-- ============ HISTORY ============ -->
+    <section class="screen" id="screen-history" data-screen="history" hidden>
+      <header class="screen-head">
+        <div>
+          <p class="kicker" id="historyKicker">Your reports</p>
+          <h1>History</h1>
+        </div>
+      </header>
+      <div class="weeks" id="weeks" aria-label="Last 8 weeks"></div>
+      <div class="list" id="history"></div>
     </section>
-  </main>
 
-  <footer>
-    <p>Your data stays on this device. <a href="#" id="installHelp">How to install the app</a></p>
-  </footer>
+    <!-- ============ SETTINGS ============ -->
+    <section class="screen" id="screen-settings" data-screen="settings" hidden>
+      <header class="screen-head">
+        <div>
+          <p class="kicker">Make it yours</p>
+          <h1>Settings</h1>
+        </div>
+      </header>
 
-  <dialog id="installDialog">
+      <h3 class="section-title">Profile</h3>
+      <div class="list">
+        <label class="row input-row">
+          <span class="tile t-violet"><svg class="ico"><use href="#i-user"/></svg></span>
+          <span class="row-main"><small>Your name</small><input id="name" type="text" placeholder="e.g. Aline" autocomplete="name"></span>
+        </label>
+        <label class="row input-row">
+          <span class="tile t-blue"><svg class="ico"><use href="#i-mail"/></svg></span>
+          <span class="row-main"><small>Send report to (optional)</small><input id="managerEmail" type="email" inputmode="email" placeholder="manager@company.com" autocomplete="off"></span>
+        </label>
+      </div>
+
+      <h3 class="section-title">Schedule</h3>
+      <div class="list">
+        <div class="row column">
+          <span class="row-label"><span class="tile t-green"><svg class="ico"><use href="#i-calendar"/></svg></span><strong>Report day</strong></span>
+          <div class="days" id="days" role="radiogroup" aria-label="Report day"></div>
+        </div>
+        <label class="row input-row">
+          <span class="tile t-orange"><svg class="ico"><use href="#i-clock"/></svg></span>
+          <span class="row-main"><small>Report time</small><input id="time" type="time" value="16:00"></span>
+        </label>
+        <label class="row input-row">
+          <span class="tile t-red"><svg class="ico"><use href="#i-timer"/></svg></span>
+          <span class="row-main"><small>Remind me</small>
+            <select id="lead">
+              <option value="0">At the time</option>
+              <option value="15">15 minutes before</option>
+              <option value="30">30 minutes before</option>
+              <option value="60" selected>1 hour before</option>
+              <option value="120">2 hours before</option>
+              <option value="1440">1 day before</option>
+            </select>
+          </span>
+          <svg class="ico chev"><use href="#i-chevron-down"/></svg>
+        </label>
+      </div>
+      <p class="foot-note" id="savedNote" aria-live="polite"></p>
+
+      <h3 class="section-title">App</h3>
+      <div class="list">
+        <button class="row" type="button" id="installRow">
+          <span class="tile t-violet"><svg class="ico"><use href="#i-download"/></svg></span>
+          <span class="row-main"><strong>Install app</strong><small id="installState">Add RemindMe to your home screen</small></span>
+          <svg class="ico chev"><use href="#i-chevron"/></svg>
+        </button>
+        <button class="row" type="button" id="shareRow">
+          <span class="tile t-blue"><svg class="ico"><use href="#i-share"/></svg></span>
+          <span class="row-main"><strong>Share with your team</strong><small>Send the app link to colleagues</small></span>
+          <svg class="ico chev"><use href="#i-chevron"/></svg>
+        </button>
+        <button class="row danger" type="button" id="resetRow">
+          <span class="tile t-red"><svg class="ico"><use href="#i-trash"/></svg></span>
+          <span class="row-main"><strong>Delete all data</strong><small>Removes settings and reports from this device</small></span>
+        </button>
+      </div>
+      <p class="foot-note center"><svg class="ico"><use href="#i-info"/></svg><span>Your data stays on this device. RemindMe v2</span></p>
+    </section>
+  </div>
+
+  <!-- ============ TAB BAR ============ -->
+  <nav class="tabbar" aria-label="Main">
+    <a href="#home" class="tab" data-tab="home"><svg class="ico"><use href="#i-home"/></svg><span>Home</span></a>
+    <a href="#report" class="tab" data-tab="report"><svg class="ico"><use href="#i-pen"/></svg><span>Report</span><i class="dot" id="reportDot" hidden></i></a>
+    <a href="#history" class="tab" data-tab="history"><svg class="ico"><use href="#i-history"/></svg><span>History</span></a>
+    <a href="#settings" class="tab" data-tab="settings"><svg class="ico"><use href="#i-settings"/></svg><span>Settings</span></a>
+  </nav>
+
+  <!-- Install sheet -->
+  <dialog id="installDialog" class="sheet">
+    <div class="grabber"></div>
     <h3>Install RemindMe</h3>
-    <ul>
-      <li><strong>Android (Chrome):</strong> menu ⋮ → <em>Install app</em> / <em>Add to Home screen</em>.</li>
-      <li><strong>iPhone (Safari):</strong> Share ⬆ → <em>Add to Home Screen</em>.</li>
-      <li><strong>Windows / Mac (Chrome or Edge):</strong> click the install icon ⊕ in the address bar.</li>
-    </ul>
-    <form method="dialog"><button class="btn">Got it</button></form>
+    <div class="list">
+      <div class="row"><span class="tile t-green"><svg class="ico"><use href="#i-phone"/></svg></span><span class="row-main"><strong>Android · Chrome</strong><small>Menu ⋮ → Install app</small></span></div>
+      <div class="row"><span class="tile t-blue"><svg class="ico"><use href="#i-share"/></svg></span><span class="row-main"><strong>iPhone · Safari</strong><small>Share → Add to Home Screen</small></span></div>
+      <div class="row"><span class="tile t-violet"><svg class="ico"><use href="#i-download"/></svg></span><span class="row-main"><strong>Computer · Chrome / Edge</strong><small>Install icon in the address bar</small></span></div>
+    </div>
+    <form method="dialog"><button class="btn primary block">Got it</button></form>
   </dialog>
 
-  <div class="toast" id="toast" role="status"></div>
+  <div class="toast" id="toast" role="status"><svg class="ico"><use href="#i-check-circle"/></svg><span id="toastText"></span></div>
+
   <script src="schedule.js"></script>
   <script src="app.js"></script>
 </body>

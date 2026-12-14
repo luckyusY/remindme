@@ -1,7 +1,7 @@
 // Service worker: offline support + report-day notifications.
 importScripts('schedule.js');
 
-const CACHE = 'remindme-v1';
+const CACHE = 'remindme-v2';
 const STATE_CACHE = 'remindme-state';
 const ASSETS = [
   './', 'index.html', 'style.css', 'app.js', 'schedule.js', 'manifest.webmanifest',
@@ -24,7 +24,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'no-cache' })
       .then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy));
