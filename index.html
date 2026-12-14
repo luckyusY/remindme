@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>RemindMe – Friday Report</title>
+  <meta name="description" content="Never forget your Friday report. Weekly reminders through Google Calendar, your phone calendar and app notifications.">
+  <meta name="theme-color" content="#4f46e5">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="RemindMe">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="icons/icon-192.png" alt="" width="36" height="36">
+      <span>RemindMe</span>
+    </div>
+    <button id="installBtn" class="btn small" hidden>⬇ Install app</button>
+  </header>
+
+  <main>
+    <!-- Status -->
+    <section class="card hero" id="statusCard">
+      <p class="eyebrow" id="greeting">Hello 👋</p>
+      <h1 id="statusTitle">Your next report is due</h1>
+      <p class="due" id="dueText">—</p>
+      <p class="countdown" id="countdown"></p>
+      <div class="row">
+        <a class="btn" href="#report">✍ Write this week's report</a>
+      </div>
+      <p class="streak" id="streak"></p>
+    </section>
+
+    <!-- Reminders -->
+    <section class="card">
+      <h2>1. Set your reminder</h2>
+      <form id="settingsForm" class="grid">
+        <label>Your name
+          <input id="name" type="text" placeholder="e.g. Aline" autocomplete="name">
+        </label>
+        <label>Send report to (email, optional)
+          <input id="managerEmail" type="email" placeholder="manager@company.com" autocomplete="off">
+        </label>
+        <label>Report day
+          <select id="day">
+            <option value="1">Monday</option>
+            <option value="2">Tuesday</option>
+            <option value="3">Wednesday</option>
+            <option value="4">Thursday</option>
+            <option value="5" selected>Friday</option>
+            <option value="6">Saturday</option>
+            <option value="0">Sunday</option>
+          </select>
+        </label>
+        <label>Report time
+          <input id="time" type="time" value="16:00">
+        </label>
+        <label>Remind me before
+          <select id="lead">
+            <option value="0">At the time</option>
+            <option value="15">15 minutes before</option>
+            <option value="30">30 minutes before</option>
+            <option value="60" selected>1 hour before</option>
+            <option value="120">2 hours before</option>
+            <option value="1440">1 day before</option>
+          </select>
+        </label>
+      </form>
+      <p class="saved" id="savedNote" aria-live="polite"></p>
+    </section>
+
+    <section class="card">
+      <h2>2. Turn reminders on</h2>
+      <p class="muted">Pick one or more. The calendar options work even when this app is closed.</p>
+      <div class="options">
+        <a class="option" id="gcalBtn" target="_blank" rel="noopener">
+          <span class="ic">📅</span>
+          <span><strong>Add to Google Calendar</strong><small>Weekly event, repeats every week. Google sends the reminder to your phone and email.</small></span>
+        </a>
+        <button class="option" id="icsBtn" type="button">
+          <span class="ic">🍎</span>
+          <span><strong>Apple / Outlook / phone calendar</strong><small>Downloads a calendar file with a built-in alarm. Open it to add the weekly reminder.</small></span>
+        </button>
+        <button class="option" id="notifyBtn" type="button">
+          <span class="ic">🔔</span>
+          <span><strong>App notifications</strong><small id="notifyState">Get a pop-up from this app on report day. Works best when installed.</small></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Report -->
+    <section class="card" id="report">
+      <h2>3. Write your report</h2>
+      <p class="muted" id="weekLabel"></p>
+      <form id="reportForm" class="stack">
+        <label>✅ What I finished this week
+          <textarea id="done" rows="4" placeholder="- Finished the client proposal&#10;- Fixed 3 bugs on the website"></textarea>
+        </label>
+        <label>🎯 Plans for next week
+          <textarea id="next" rows="3" placeholder="- Start the new design&#10;- Meet the supplier"></textarea>
+        </label>
+        <label>🚧 Problems / help needed
+          <textarea id="blockers" rows="2" placeholder="Nothing blocking, or describe it here"></textarea>
+        </label>
+        <div class="row wrap">
+          <button class="btn" type="submit">✔ Mark as submitted</button>
+          <button class="btn ghost" type="button" id="emailBtn">✉ Send by email</button>
+          <button class="btn ghost" type="button" id="copyBtn">⧉ Copy</button>
+        </div>
+        <p class="saved" id="reportNote" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Past reports</h2>
+      <ul id="history" class="history"><li class="muted">No reports yet.</li></ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>Your data stays on this device. <a href="#" id="installHelp">How to install the app</a></p>
+  </footer>
+
+  <dialog id="installDialog">
+    <h3>Install RemindMe</h3>
+    <ul>
+      <li><strong>Android (Chrome):</strong> menu ⋮ → <em>Install app</em> / <em>Add to Home screen</em>.</li>
+      <li><strong>iPhone (Safari):</strong> Share ⬆ → <em>Add to Home Screen</em>.</li>
+      <li><strong>Windows / Mac (Chrome or Edge):</strong> click the install icon ⊕ in the address bar.</li>
+    </ul>
+    <form method="dialog"><button class="btn">Got it</button></form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="schedule.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
