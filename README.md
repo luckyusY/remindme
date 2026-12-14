@@ -16,7 +16,7 @@ The calendar options are the most reliable, so the app shows them first.
 
 - Pick report day (default **Friday**), time (default 16:00) and how early to be reminded
 - Countdown to the next report; turns orange when late, green when done
-- Write the report (done / next week / problems), then **send by email**, **copy** (for WhatsApp/Slack) or **mark as submitted**
+- Write the report (done / next week / problems), then send it on **WhatsApp**, **WhatsApp Business**, **email**, or copy it
 - History of past reports and a weekly streak
 - Works offline, installs to the home screen / desktop
 - No account, no server: everything is saved on the device
@@ -50,3 +50,7 @@ The app will then be at `https://<user>.github.io/remindme/`.
 - `schedule.js` – due-date logic shared by the page and the service worker
 - `sw.js` – offline cache and background notifications
 - `manifest.webmanifest`, `icons/` – what makes it installable
+
+## Copyright
+
+© 2026 Ruzima and Rugira. All rights reserved.

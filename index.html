@@ -56,6 +56,8 @@
       <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
       <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
       <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+      <symbol id="i-message" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+      <symbol id="i-briefcase" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></symbol>
       <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
     </defs>
   </svg>
@@ -129,6 +131,7 @@
         <button class="btn primary small installLink" type="button">Install</button>
         <button class="close-x" id="installCardClose" type="button" aria-label="Hide"><svg class="ico"><use href="#i-x"/></svg></button>
       </div>
+      <p class="copyright">© <span class="year">2026</span> Ruzima and Rugira</p>
     </section>
 
     <!-- ============ REPORT ============ -->
@@ -157,8 +160,8 @@
         <p class="saved" id="reportNote" aria-live="polite"></p>
 
         <div class="action-bar">
-          <button class="icon-btn" type="button" id="copyBtn" aria-label="Copy report"><svg class="ico"><use href="#i-copy"/></svg></button>
-          <button class="icon-btn" type="button" id="emailBtn" aria-label="Send by email"><svg class="ico"><use href="#i-mail"/></svg></button>
+          <button class="icon-btn wa" type="button" id="waBtn" aria-label="Send on WhatsApp"><svg class="ico"><use href="#i-message"/></svg></button>
+          <button class="icon-btn" type="button" id="sendBtn" aria-label="More ways to send"><svg class="ico"><use href="#i-share"/></svg></button>
           <button class="btn primary grow" type="submit"><svg class="ico"><use href="#i-send"/></svg><span id="submitText">Submit report</span></button>
         </div>
       </form>
@@ -195,6 +198,17 @@
           <span class="tile t-blue"><svg class="ico"><use href="#i-mail"/></svg></span>
           <span class="row-main"><small>Send report to (optional)</small><input id="managerEmail" type="email" inputmode="email" placeholder="manager@company.com" autocomplete="off"></span>
         </label>
+        <label class="row input-row">
+          <span class="tile t-wa"><svg class="ico"><use href="#i-message"/></svg></span>
+          <span class="row-main"><small>WhatsApp number of your manager or team (optional)</small><input id="waNumber" type="tel" inputmode="tel" placeholder="+250 7XX XXX XXX" autocomplete="off"></span>
+        </label>
+        <div class="row column">
+          <span class="row-label"><span class="tile t-wa"><svg class="ico"><use href="#i-send"/></svg></span><strong>Send on</strong></span>
+          <div class="seg" id="waApp" role="radiogroup" aria-label="WhatsApp app">
+            <button type="button" class="day" role="radio" data-app="whatsapp"><svg class="ico"><use href="#i-message"/></svg>WhatsApp</button>
+            <button type="button" class="day" role="radio" data-app="business"><svg class="ico"><use href="#i-briefcase"/></svg>WA Business</button>
+          </div>
+        </div>
       </div>
 
       <h3 class="section-title">Schedule</h3>
@@ -241,7 +255,8 @@
           <span class="row-main"><strong>Delete all data</strong><small>Removes settings and reports from this device</small></span>
         </button>
       </div>
-      <p class="foot-note center"><svg class="ico"><use href="#i-info"/></svg><span>Your data stays on this device. RemindMe v2</span></p>
+      <p class="foot-note center"><svg class="ico"><use href="#i-info"/></svg><span>Your data stays on this device.</span></p>
+      <p class="copyright">© <span class="year">2026</span> <b>Ruzima</b> and <b>Rugira</b>. All rights reserved.</p>
     </section>
   </div>
 
@@ -300,6 +315,36 @@
     <form method="dialog"><button class="btn ghost block" value="later">Not now</button></form>
   </dialog>
 
+  <!-- Send report sheet -->
+  <dialog id="sendDialog" class="sheet">
+    <div class="grabber"></div>
+    <h3>Send your report</h3>
+    <div class="send-preview" id="sendPreview"></div>
+    <div class="list">
+      <button class="row" type="button" data-send="whatsapp">
+        <span class="tile t-wa"><svg class="ico"><use href="#i-message"/></svg></span>
+        <span class="row-main"><strong>WhatsApp</strong><small id="sendWaTo">Choose a chat or group</small></span>
+        <svg class="ico chev"><use href="#i-chevron"/></svg>
+      </button>
+      <button class="row" type="button" data-send="business">
+        <span class="tile t-wa"><svg class="ico"><use href="#i-briefcase"/></svg></span>
+        <span class="row-main"><strong>WhatsApp Business</strong><small>Send from your business account</small></span>
+        <svg class="ico chev"><use href="#i-chevron"/></svg>
+      </button>
+      <button class="row" type="button" data-send="email">
+        <span class="tile t-blue"><svg class="ico"><use href="#i-mail"/></svg></span>
+        <span class="row-main"><strong>Email</strong><small id="sendMailTo">Opens your email app</small></span>
+        <svg class="ico chev"><use href="#i-chevron"/></svg>
+      </button>
+      <button class="row" type="button" data-send="copy">
+        <span class="tile t-violet"><svg class="ico"><use href="#i-copy"/></svg></span>
+        <span class="row-main"><strong>Copy text</strong><small>Paste it anywhere — Slack, Teams, SMS</small></span>
+      </button>
+    </div>
+    <p class="sheet-note" id="sendNote"></p>
+    <form method="dialog"><button class="btn ghost block" value="done">Done</button></form>
+  </dialog>
+
   <!-- First-run welcome -->
   <div class="onboard" id="onboard" hidden>
     <div class="onboard-inner">
@@ -308,7 +353,7 @@
       <div class="ob-step" data-step="0">
         <img class="ob-logo" src="icons/icon-512.png" alt="" width="112" height="112">
         <h2>Never miss your<br>Friday report</h2>
-        <p>RemindMe nudges you before the deadline, helps you write the report in two minutes, and keeps your streak going.</p>
+        <p>RemindMe nudges you before the deadline, helps you write the report in two minutes, and sends it on WhatsApp or email.</p>
       </div>
 
       <div class="ob-step" data-step="1" hidden>
@@ -316,7 +361,8 @@
         <h2>What should we call you?</h2>
         <p>Your name goes on top of each report.</p>
         <input class="ob-input" id="obName" type="text" placeholder="Your name" autocomplete="name">
-        <input class="ob-input" id="obEmail" type="email" inputmode="email" placeholder="Who gets the report? (optional email)" autocomplete="off">
+        <input class="ob-input" id="obEmail" type="email" inputmode="email" placeholder="Manager's email (optional)" autocomplete="off">
+        <input class="ob-input" id="obWa" type="tel" inputmode="tel" placeholder="Manager's WhatsApp number (optional)" autocomplete="off">
       </div>
 
       <div class="ob-step" data-step="2" hidden>
@@ -328,6 +374,7 @@
       </div>
 
       <div class="ob-actions">
+        <p class="copyright">© <span class="year">2026</span> Ruzima and Rugira</p>
         <button class="btn primary block" id="obNext" type="button"><span id="obNextText">Get started</span><svg class="ico"><use href="#i-arrow-right"/></svg></button>
         <button class="link-btn" id="obSkip" type="button">Skip for now</button>
       </div>

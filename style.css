@@ -335,3 +335,70 @@ a { color: inherit; }
 }
 input[type="time"]::-webkit-calendar-picker-indicator { opacity: .55; cursor: pointer; }
 @media (prefers-color-scheme: dark) { input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(1); } }
+
+/* ================= v7: easier to see ================= */
+:root {
+  --bg: #e2e7ee;
+  --text: #121821;
+  --muted: #434c5b;           /* was too faint */
+  --line: rgba(18, 24, 33, .14);
+  --dark: #aeb7c4;            /* stronger shadow = clearer edges */
+  --accent: #1f5fe0;
+  --accent-press: #174cb8;
+  --green: #12804f;
+  --orange: #b86e00;
+  --red: #c4291e;
+  --blue: #1f5fe0;
+  --slate: #3d4757;
+  --edge: 1px solid rgba(255, 255, 255, .7);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #262a31;
+    --text: #f4f6fa;
+    --muted: #c2c9d6;
+    --line: rgba(255, 255, 255, .12);
+    --light: #333842;
+    --dark: #181b20;
+    --accent: #6e9bff;
+    --accent-press: #5585f0;
+    --green: #42d392;
+    --orange: #ffb547;
+    --red: #ff7a70;
+    --blue: #6e9bff;
+    --slate: #c2c9d6;
+    --edge: 1px solid rgba(255, 255, 255, .06);
+  }
+  .btn.primary, .day[aria-checked="true"], .wd.due b, .toast-act { color: #0d1420; }
+}
+html { font-size: 17px; }
+.list, .stat, .status-card, .field-card, .weeks, .install-card, .steps, .feature-grid > div, .tile, .icon-btn, .chip-btn, .badge, .day, .avatar, .btn.ghost { border: var(--edge); }
+.btn.primary { border: 0; }
+.kicker { font-size: .92rem; color: var(--muted); }
+.row-main small, .stat span, .install-card-text small, .ring-center span { font-size: .84rem; color: var(--muted); }
+.section-title { font-size: .8rem; color: var(--text); opacity: .75; }
+.tab { font-size: .76rem; color: var(--muted); }
+.tab.active { color: var(--accent); }
+.ico { stroke-width: 2.2; }
+.input-row input::placeholder, .field-card textarea::placeholder, .ob-input::placeholder { color: var(--muted); opacity: .8; }
+.status-text p, .wd, .wk { color: var(--muted); }
+.wd b { color: var(--text); }
+.pill { font-size: .74rem; }
+.badge { font-size: .84rem; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* WhatsApp */
+.t-wa { color: #128c4a; }
+@media (prefers-color-scheme: dark) { .t-wa { color: #3ddc84; } }
+.icon-btn.wa { color: #fff; background: #25d366; border: 0; }
+.icon-btn.wa:active { background: #1fb457; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.seg .day { padding: 11px 6px; font-size: .86rem; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.seg .day .ico { width: 17px; height: 17px; }
+.send-preview { margin: 4px 0 16px; padding: 14px; border-radius: 16px; box-shadow: var(--inset); font-size: .88rem; color: var(--muted); white-space: pre-wrap; max-height: 150px; overflow: auto; }
+.sheet h3 { text-align: center; margin: 12px 0 14px; }
+
+/* copyright */
+.copyright { text-align: center; color: var(--muted); font-size: .8rem; margin: 26px 0 0; }
+.copyright b { color: var(--text); }
+.input-row input::placeholder, .ob-input::placeholder { font-weight: 400; opacity: .55; }

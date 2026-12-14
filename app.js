@@ -8,7 +8,7 @@
   const load = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
   const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
-  let settings = Object.assign({}, S.DEFAULTS, load('settings', {}));
+  let settings = Object.assign({}, S.DEFAULTS, { waNumber: '', waApp: 'whatsapp' }, load('settings', {}));
   let reports = load('reports', []);          // [{ key, submittedAt, done, next, blockers }]
   let notifications = load('notifications', false);
   let lastNotified = load('lastNotified', null);
@@ -230,8 +230,8 @@
           <div><h4>Next week</h4><p data-f="next"></p></div>
           <div><h4>Problems</h4><p data-f="blockers"></p></div>
           <div class="hist-actions">
-            <button class="chip-btn" data-act="copy" type="button"><svg class="ico"><use href="#i-copy"/></svg>Copy</button>
-            <button class="chip-btn" data-act="mail" type="button"><svg class="ico"><use href="#i-mail"/></svg>Email</button>
+            <button class="chip-btn" data-act="wa" type="button"><svg class="ico t-wa"><use href="#i-message"/></svg>WhatsApp</button>
+            <button class="chip-btn" data-act="send" type="button"><svg class="ico"><use href="#i-share"/></svg>More</button>
           </div>
         </div>`;
       det.querySelector('strong').textContent = `Week of ${fmtShort(new Date(r.key + 'T12:00'))}`;
@@ -239,8 +239,8 @@
       det.querySelector('[data-f="done"]').textContent = r.done || '—';
       det.querySelector('[data-f="next"]').textContent = r.next || '—';
       det.querySelector('[data-f="blockers"]').textContent = r.blockers || 'None';
-      det.querySelector('[data-act="copy"]').addEventListener('click', () => copyText(reportText(r)));
-      det.querySelector('[data-act="mail"]').addEventListener('click', () => emailReport(r));
+      det.querySelector('[data-act="wa"]').addEventListener('click', () => sendWhatsApp(r));
+      det.querySelector('[data-act="send"]').addEventListener('click', () => openSend(r));
       list.append(det);
     });
   }
@@ -252,6 +252,8 @@
     $('managerEmail').value = settings.managerEmail;
     $('time').value = settings.time;
     $('lead').value = String(settings.lead);
+    $('waNumber').value = settings.waNumber || '';
+    document.querySelectorAll('#waApp .day').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.app === (settings.waApp || 'whatsapp'))));
     const days = $('days');
     days.innerHTML = '';
     DAY_ORDER.forEach((d) => {
@@ -271,6 +273,8 @@
     $('savedNote').textContent = hadCal && (added.gcal !== signature() || added.ics !== signature())
       ? 'Saved. Your schedule changed — add the calendar reminder again on Home.'
       : 'Saved ✓';
+    const wn = (settings.waNumber || '').replace(/\s/g, '');
+    if (wn && /^0[1-9]/.test(wn)) $('savedNote').textContent = 'Add the country code to the WhatsApp number, e.g. +250 788 123 456.';
     renderHome(); syncToWorker(); scheduleInPage();
   }
 
@@ -450,7 +454,8 @@
   }
 
   function currentDraft() {
-    return { key: S.dateKey(S.currentWeekDue(settings)), done: $('done').value.trim(), next: $('next').value.trim(), blockers: $('blockers').value.trim() };
+    const clean = (v) => v.replace(/^(•\s*){2,}/gm, '• ').trim();
+    return { key: S.dateKey(S.currentWeekDue(settings)), done: clean($('done').value), next: clean($('next').value), blockers: clean($('blockers').value) };
   }
 
   function submitReport(e) {
@@ -468,10 +473,68 @@
     toast(prev ? 'Report updated' : 'Report submitted');
     if (!prev) {
       confetti();
-      setTimeout(() => go('home'), 900);
-      if (reports.length === 1) setTimeout(() => maybeAutoInstall(true), 2600);
+      afterSend = () => { go('home'); if (reports.length === 1) setTimeout(() => maybeAutoInstall(true), 1200); };
+      setTimeout(() => openSend(r), 700);
     }
   }
+
+  // ---------- send: WhatsApp, WhatsApp Business, email, copy ----------
+  const isAndroid = /android/i.test(navigator.userAgent);
+  let sendingReport = null;
+  let afterSend = null;
+
+  // WhatsApp shows *text* in bold.
+  function waText(r) {
+    return [
+      `*Weekly report${settings.name ? ' – ' + settings.name : ''}*`,
+      `_Week of ${fmtShort(new Date(r.key + 'T12:00'))}_`,
+      '', '*✅ Done this week*', r.done || '-',
+      '', '*🎯 Next week*', r.next || '-',
+      '', '*🚧 Problems / help needed*', r.blockers || 'None',
+    ].join('\n');
+  }
+
+  // Digits only, international format (wa.me needs no +, no leading zeros).
+  function waNumber() {
+    let n = (settings.waNumber || '').replace(/[^\d+]/g, '');
+    if (n.startsWith('+')) n = n.slice(1);
+    else if (n.startsWith('00')) n = n.slice(2);
+    return n.replace(/\D/g, '');
+  }
+
+  function whatsappUrl(r, app) {
+    const text = encodeURIComponent(waText(r));
+    const num = waNumber();
+    const web = `https://wa.me/${num}?text=${text}`;
+    if (isAndroid) {
+      // Android can open the exact app: normal WhatsApp or WhatsApp Business.
+      const pkg = app === 'business' ? 'com.whatsapp.w4b' : 'com.whatsapp';
+      return `intent://send?${num ? 'phone=' + num + '&' : ''}text=${text}#Intent;scheme=whatsapp;package=${pkg};S.browser_fallback_url=${encodeURIComponent(web)};end`;
+    }
+    return web; // iPhone and computers: opens whichever WhatsApp app is installed
+  }
+
+  function sendWhatsApp(r, app) {
+    location.href = whatsappUrl(r, app || settings.waApp || 'whatsapp');
+  }
+
+  function openSend(r) {
+    sendingReport = r;
+    $('sendPreview').textContent = reportText(r);
+    $('sendWaTo').textContent = waNumber() ? `To +${waNumber()}` : 'Choose a chat or group';
+    $('sendMailTo').textContent = settings.managerEmail ? `To ${settings.managerEmail}` : 'Opens your email app';
+    $('sendNote').textContent = isAndroid ? '' : 'On iPhone and computers, WhatsApp opens whichever WhatsApp app you have.';
+    if (!$('sendDialog').open) $('sendDialog').showModal();
+  }
+  document.querySelectorAll('#sendDialog [data-send]').forEach((b) => b.addEventListener('click', () => {
+    const r = sendingReport;
+    const how = b.dataset.send;
+    if (how === 'whatsapp' || how === 'business') sendWhatsApp(r, how);
+    if (how === 'email') emailReport(r);
+    if (how === 'copy') copyText(reportText(r));
+  }));
+  $('sendDialog').addEventListener('click', (e) => { if (e.target === $('sendDialog')) $('sendDialog').close(); });
+  $('sendDialog').addEventListener('close', () => { if (afterSend) { const f = afterSend; afterSend = null; f(); } });
 
   function emailReport(r) {
     const subject = `Weekly report${settings.name ? ' – ' + settings.name : ''} – ${r.key}`;
@@ -567,14 +630,14 @@
   }
   $('obNext').addEventListener('click', () => {
     haptic();
-    if (obStep === 1) { settings.name = $('obName').value.trim(); settings.managerEmail = $('obEmail').value.trim(); }
+    if (obStep === 1) { settings.name = $('obName').value.trim(); settings.managerEmail = $('obEmail').value.trim(); settings.waNumber = $('obWa').value.trim(); }
     if (obStep === 2) { settings.time = $('obTime').value || '16:00'; return finishOnboarding(); }
     showObStep(obStep + 1);
   });
   $('obSkip').addEventListener('click', () => { if (obStep === 0) finishOnboarding(); else showObStep(obStep - 1); });
-  ['obName', 'obEmail'].forEach((id) => $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') $('obNext').click(); }));
+  ['obName', 'obEmail', 'obWa'].forEach((id) => $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') $('obNext').click(); }));
   if (!load('onboarded', false) && !reports.length) {
-    $('obName').value = settings.name; $('obEmail').value = settings.managerEmail; $('obTime').value = settings.time;
+    $('obName').value = settings.name; $('obEmail').value = settings.managerEmail; $('obWa').value = settings.waNumber || ''; $('obTime').value = settings.time;
     $('onboard').hidden = false;
     showObStep(0);
   }
@@ -649,7 +712,9 @@
   });
 
   // ---------- wire up ----------
-  ['name', 'managerEmail', 'time', 'lead'].forEach((id) => $(id).addEventListener('input', () => {
+  document.querySelectorAll('#waApp .day').forEach((b) => b.addEventListener('click', () => { settings.waApp = b.dataset.app; haptic(); settingsChanged(); renderSettings(); }));
+  ['name', 'managerEmail', 'waNumber', 'time', 'lead'].forEach((id) => $(id).addEventListener('input', () => {
+    settings.waNumber = $('waNumber').value.trim();
     settings.name = $('name').value.trim();
     settings.managerEmail = $('managerEmail').value.trim();
     settings.time = $('time').value || '16:00';
@@ -663,8 +728,16 @@
   $('avatarBtn').addEventListener('click', () => go('settings'));
   $('reportForm').addEventListener('submit', submitReport);
   $('reportForm').addEventListener('input', () => { save('draft', currentDraft()); autoGrow(); });
-  $('emailBtn').addEventListener('click', () => emailReport(currentDraft()));
-  $('copyBtn').addEventListener('click', () => copyText(reportText(currentDraft())));
+  $('waBtn').addEventListener('click', () => {
+    const r = currentDraft();
+    if (!r.done && !r.next) { toast('Write your report first', true); $('done').focus(); return; }
+    sendWhatsApp(r);
+  });
+  $('sendBtn').addEventListener('click', () => {
+    const r = currentDraft();
+    if (!r.done && !r.next) { toast('Write your report first', true); $('done').focus(); return; }
+    openSend(r);
+  });
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', haptic));
   window.addEventListener('hashchange', route);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (location.hash === '' || location.hash === '#home') renderHome(); scheduleInPage(); } });
@@ -690,6 +763,8 @@
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     addTilt($('statusCard'), 4);
   }
+
+  document.querySelectorAll('.year').forEach((el) => { el.textContent = String(new Date().getFullYear()); });
 
   route();
   setTimeout(() => maybeAutoInstall(false), 6000);
