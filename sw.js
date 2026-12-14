@@ -1,7 +1,7 @@
 // Service worker: offline support + report-day notifications.
 importScripts('schedule.js');
 
-const CACHE = 'remindme-v3';
+const CACHE = 'remindme-v4';
 const STATE_CACHE = 'remindme-state';
 const ASSETS = [
   './', 'index.html', 'style.css', 'app.js', 'schedule.js', 'manifest.webmanifest',

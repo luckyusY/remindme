@@ -633,6 +633,28 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (location.hash === '' || location.hash === '#home') renderHome(); scheduleInPage(); } });
   setInterval(() => { if (!$('screen-home').hidden) renderHome(); }, 30000);
 
+  // ---------- 3D tilt on the main cards ----------
+  function addTilt(el, max) {
+    el.classList.add('tilt');
+    const set = (e) => {
+      const r = el.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      el.style.setProperty('--ry', `${(x - .5) * max}deg`);
+      el.style.setProperty('--rx', `${(.5 - y) * max}deg`);
+      el.style.setProperty('--mx', `${x * 100}%`);
+      el.style.setProperty('--my', `${y * 100}%`);
+      el.classList.add('tilting');
+    };
+    const reset = () => { el.classList.remove('tilting'); el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); };
+    el.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') set(e); });
+    el.addEventListener('pointerdown', set);       // touch: lean toward the finger
+    ['pointerleave', 'pointerup', 'pointercancel'].forEach((t) => el.addEventListener(t, reset));
+  }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    addTilt($('statusCard'), 10);
+    addTilt($('installCard'), 8);
+  }
+
   route();
   setTimeout(() => maybeAutoInstall(false), 6000);
 

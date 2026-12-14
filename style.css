@@ -410,3 +410,154 @@ a { color: inherit; }
 @keyframes bump { 40% { transform: scale(1.08); } }
 .toast { visibility: hidden; opacity: 0; transition: transform .35s cubic-bezier(.3, 1.3, .5, 1), opacity .2s, visibility .35s; }
 .toast.show { visibility: visible; opacity: 1; }
+
+/* ================= v4: tactile 3D ================= */
+:root {
+  --ledge: #3a2bc4;                 /* darker edge under purple buttons */
+  --ledge-soft: rgba(20, 22, 40, .12);
+  --hi: rgba(255, 255, 255, .55);   /* top highlight */
+  --card-3d: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 -1px 0 rgba(16, 18, 40, .04) inset,
+             0 1px 1px rgba(16, 18, 40, .04), 0 4px 8px rgba(16, 18, 40, .05), 0 14px 28px rgba(16, 18, 40, .07);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ledge: #2a1f9a;
+    --ledge-soft: rgba(0, 0, 0, .45);
+    --hi: rgba(255, 255, 255, .22);
+    --card-3d: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 2px 4px rgba(0, 0, 0, .35), 0 12px 28px rgba(0, 0, 0, .35);
+  }
+}
+
+/* --- primary buttons: raised with a ledge, press down on tap --- */
+.btn.primary {
+  position: relative; overflow: hidden;
+  background: linear-gradient(180deg, #7b6dff 0%, #5b4cf0 55%, #6a45ee 100%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, .45) inset,
+    0 -2px 0 rgba(0, 0, 0, .12) inset,
+    0 5px 0 var(--ledge),
+    0 10px 22px rgba(91, 76, 240, .38);
+  transform: translateY(0);
+  transition: transform .09s ease, box-shadow .09s ease, filter .15s;
+  margin-bottom: 5px;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, .18);
+}
+.btn.primary::before { /* glossy shine */
+  content: ""; position: absolute; inset: 0 0 50% 0; border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+.btn.primary:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .35) inset, 0 -1px 0 rgba(0, 0, 0, .12) inset, 0 1px 0 var(--ledge), 0 3px 8px rgba(91, 76, 240, .3);
+}
+.btn.primary .ico { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .2)); }
+
+/* --- light buttons (icon buttons, ghost, chips, badges, days) --- */
+.icon-btn, .btn.ghost, .chip-btn, .day, .badge, .close-x {
+  box-shadow: 0 1px 0 var(--hi) inset, 0 3px 0 var(--ledge-soft), 0 5px 12px rgba(16, 18, 40, .08);
+  transition: transform .09s ease, box-shadow .09s ease, background .15s, color .15s;
+}
+.icon-btn { background: linear-gradient(180deg, var(--surface), var(--surface-2)); margin-bottom: 3px; }
+.btn.ghost { background: linear-gradient(180deg, var(--surface), var(--surface-2)); margin-bottom: 3px; }
+.icon-btn:active, .btn.ghost:active, .chip-btn:active, .day:active, .badge:active, .close-x:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--hi) inset, 0 1px 0 var(--ledge-soft), 0 2px 4px rgba(16, 18, 40, .08);
+}
+.chip-btn { background: linear-gradient(180deg, var(--surface), var(--surface-2)); }
+.day { background: linear-gradient(180deg, var(--surface), var(--surface-2)); }
+.day[aria-checked="true"] {
+  background: linear-gradient(180deg, #7b6dff, #5b4cf0);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .45) inset, 0 3px 0 var(--ledge), 0 6px 14px rgba(91, 76, 240, .35);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, .2);
+}
+.badge { background: linear-gradient(180deg, color-mix(in srgb, var(--brand) 10%, var(--surface)), color-mix(in srgb, var(--brand) 18%, var(--surface))); }
+.badge.ok { background: linear-gradient(180deg, color-mix(in srgb, var(--green) 10%, var(--surface)), color-mix(in srgb, var(--green) 20%, var(--surface))); }
+.row:active .badge { transform: translateY(2px); }
+
+/* --- app-icon style tiles: glossy, raised --- */
+.tile {
+  position: relative; overflow: hidden;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, .5) inset,
+    0 -2px 0 rgba(0, 0, 0, .14) inset,
+    0 3px 6px rgba(16, 18, 40, .14),
+    0 1px 2px rgba(16, 18, 40, .12);
+}
+.tile::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 52%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .38), rgba(255, 255, 255, .04));
+  border-radius: inherit; pointer-events: none;
+}
+.tile .ico { position: relative; filter: drop-shadow(0 1.5px 1px rgba(0, 0, 0, .22)); }
+.t-blue { box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 -2px 0 rgba(0,0,0,.14) inset, 0 4px 10px rgba(46, 124, 246, .35); }
+.t-red { box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 -2px 0 rgba(0,0,0,.14) inset, 0 4px 10px rgba(236, 58, 46, .32); }
+.t-orange { box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 -2px 0 rgba(0,0,0,.12) inset, 0 4px 10px rgba(245, 139, 0, .32); }
+.t-green { box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 -2px 0 rgba(0,0,0,.12) inset, 0 4px 10px rgba(14, 165, 102, .32); }
+.t-violet { box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 -2px 0 rgba(0,0,0,.14) inset, 0 4px 10px rgba(106, 76, 242, .35); }
+.ob-icon { position: relative; overflow: hidden; }
+.ob-icon::before { content: ""; position: absolute; inset: 0 0 50% 0; background: linear-gradient(180deg, rgba(255,255,255,.35), rgba(255,255,255,0)); }
+.ob-icon .ico { position: relative; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .25)); }
+
+/* --- cards: layered depth with a lit top edge --- */
+.list, .stat, .status-card, .field-card, .weeks, .install-card, .steps, .feature-grid > div { box-shadow: var(--card-3d); }
+.field-card:focus-within { box-shadow: 0 0 0 2px var(--brand), var(--card-3d); }
+.stat { position: relative; transition: transform .15s; }
+.stat .ico {
+  width: 34px; height: 34px; padding: 7px; border-radius: 11px; margin-bottom: 8px;
+  background: linear-gradient(180deg, var(--surface), var(--surface-2));
+  box-shadow: 0 1px 0 var(--hi) inset, 0 2px 0 var(--ledge-soft), 0 4px 8px rgba(16, 18, 40, .08);
+}
+
+/* --- status ring: raised track and glowing arc --- */
+.ring-wrap { border-radius: 50%; box-shadow: 0 10px 24px rgba(16, 18, 40, .10), 0 1px 0 var(--hi) inset; background: radial-gradient(circle at 35% 30%, var(--surface), var(--surface-2)); }
+.ring-bg { stroke: color-mix(in srgb, var(--surface-2) 70%, var(--line)); }
+.ring-fg { filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--accent) 55%, transparent)); }
+.ring-center { margin: 15px; border-radius: 50%; background: radial-gradient(circle at 40% 30%, var(--surface), color-mix(in srgb, var(--surface-2) 60%, var(--surface))); box-shadow: 0 1px 0 var(--hi) inset, 0 4px 10px rgba(16, 18, 40, .10); inset: 0; position: absolute; }
+
+/* --- avatar: glossy sphere --- */
+.avatar {
+  background: radial-gradient(circle at 32% 28%, #a99cff 0%, #6c5cf5 45%, #4b3bd6 100%);
+  box-shadow: 0 -3px 6px rgba(0, 0, 0, .18) inset, 0 2px 3px rgba(255, 255, 255, .4) inset, 0 8px 18px rgba(91, 76, 240, .4);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+  transition: transform .12s;
+}
+.avatar:active { transform: scale(.94); }
+
+/* --- week strip day bubbles --- */
+.wd.today { box-shadow: var(--card-3d); }
+.wd.due b {
+  background: radial-gradient(circle at 35% 30%, #9b8cff, #5b4cf0 70%);
+  box-shadow: 0 -2px 4px rgba(0, 0, 0, .2) inset, 0 2px 2px rgba(255, 255, 255, .35) inset, 0 5px 12px rgba(91, 76, 240, .45);
+}
+.wd.due.sent b { background: radial-gradient(circle at 35% 30%, #6ee7b7, #0ea566 70%); box-shadow: 0 -2px 4px rgba(0,0,0,.18) inset, 0 2px 2px rgba(255,255,255,.35) inset, 0 5px 12px rgba(18, 183, 106, .45); }
+.wd.due.late b { background: radial-gradient(circle at 35% 30%, #ffa29a, #ec3a2e 70%); }
+.wk.ok i { box-shadow: 0 1px 0 rgba(255,255,255,.45) inset, 0 -2px 0 rgba(0,0,0,.12) inset, 0 4px 8px rgba(14, 165, 102, .3); }
+
+/* --- switch: 3D track and knob --- */
+.switch { box-shadow: 0 2px 4px rgba(0, 0, 0, .12) inset; }
+.switch[aria-checked="true"] { background: linear-gradient(180deg, #22c983, #10a865); }
+.switch span { background: radial-gradient(circle at 35% 30%, #fff, #e9eaf2); box-shadow: 0 2px 5px rgba(0, 0, 0, .25), 0 -1px 2px rgba(0, 0, 0, .08) inset; }
+
+/* --- tab bar: raised active pill and lifted icon --- */
+.tab.active::before {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--brand) 10%, var(--surface)), color-mix(in srgb, var(--brand) 20%, var(--surface)));
+  box-shadow: 0 1px 0 var(--hi) inset, 0 2px 0 color-mix(in srgb, var(--brand) 25%, transparent), 0 4px 10px rgba(91, 76, 240, .18);
+}
+.tab.active .ico { filter: drop-shadow(0 2px 2px rgba(91, 76, 240, .35)); }
+.tabbar { box-shadow: 0 -1px 0 var(--hi) inset, 0 -6px 20px rgba(16, 18, 40, .06); }
+
+/* --- app icon images: soft 3D --- */
+.install-card img, .app-hero img { box-shadow: 0 2px 0 rgba(0, 0, 0, .08), 0 8px 18px rgba(91, 76, 240, .38); }
+.step-n { background: linear-gradient(180deg, color-mix(in srgb, var(--brand) 8%, var(--surface)), color-mix(in srgb, var(--brand) 20%, var(--surface))); box-shadow: 0 1px 0 var(--hi) inset, 0 2px 0 color-mix(in srgb, var(--brand) 22%, transparent); }
+
+/* --- tilt (set by app.js) --- */
+.tilt { transform: perspective(800px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .25s ease; will-change: transform; }
+.tilt.tilting { transition: transform .06s linear; }
+.status-card.tilt::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(400px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, .25), transparent 45%);
+  opacity: 0; transition: opacity .25s;
+}
+.status-card.tilting::after { opacity: 1; }
+.tab.active::before { top: 3px; height: 28px; }
